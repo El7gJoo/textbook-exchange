@@ -1,7 +1,8 @@
-﻿import os
+import os
 import sqlite3
 from flask import (
     Flask,
+    jsonify,
     redirect,
     render_template,
     request,
@@ -10,7 +11,7 @@ from flask import (
 )
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from src.db import get_connection, init_db
+from src.db import get_connection, init_db, search_books_by_course_code
 
 
 def create_app():
@@ -135,8 +136,29 @@ def create_app():
     def logout():
         session.clear()
         return redirect(url_for("index"))
-    @app.route("/books/<int:book_id>")
 
+    @app.route("/search")
+    def search():
+        course_code = request.args.get("course_code", "").strip()
+        books = search_books_by_course_code(course_code) if course_code else []
+
+        wants_json = (
+            request.args.get("format") == "json"
+            or request.accept_mimetypes.best == "application/json"
+        )
+        if wants_json:
+            payload = {"course_code": course_code.upper(), "books": books}
+            return jsonify(payload)
+
+        return render_template(
+            "index.html",
+            user_name=session.get("user_name"),
+            user_email=session.get("user_email"),
+            books=books,
+            search_course_code=course_code.upper(),
+        )
+
+    @app.route("/books/<int:book_id>")
     def book_details(book_id):
         conn = get_connection()
         book = conn.execute(
@@ -155,7 +177,8 @@ def create_app():
             return render_template("book_detail.html", book=None), 404
 
         return render_template("book_detail.html", book=book)
-          return app
+
+    return app
 
 
 if __name__ == "__main__":

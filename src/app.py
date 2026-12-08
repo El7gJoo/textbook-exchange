@@ -11,7 +11,7 @@ from flask import (
 )
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from src.db import get_connection, init_db, search_books_by_course_code
+from src.db import get_campus_meeting_points, set_book_meeting_point, get_connection, init_db, search_books_by_course_code
 
 
 def create_app():
@@ -164,7 +164,7 @@ def create_app():
         book = conn.execute(
             """
             SELECT b.id, b.title, b.course_code, b.condition, b.price,
-                   b.image_url, b.status, u.name AS seller_name
+                   b.image_url, b.status, b.meeting_point, u.name AS seller_name
             FROM books b
             LEFT JOIN users u ON b.seller_id = u.id
             WHERE b.id = ?
@@ -176,10 +176,75 @@ def create_app():
         if book is None:
             return render_template("book_detail.html", book=None), 404
 
-        return render_template("book_detail.html", book=book)
+        return render_template(
+        "book_detail.html",
+        book=book,
+        meeting_points=get_campus_meeting_points(),
+    )
+
+
+
+
+
+
+    @app.route("/books/<int:book_id>/meeting-point", methods=["POST"])
+    def choose_meeting_point(book_id):
+        payload = request.get_json(silent=True)
+        if isinstance(payload, dict) and "meeting_point" in payload:
+            meeting_point = payload.get("meeting_point")
+            wants_json = True
+        else:
+            meeting_point = request.form.get("meeting_point", "")
+            wants_json = (
+                request.accept_mimetypes.best_match(["application/json", "text/html"])
+                == "application/json"
+            )
+
+        try:
+            updated_book = set_book_meeting_point(book_id, meeting_point)
+        except LookupError as exc:
+            if wants_json:
+                return jsonify({"error": str(exc)}), 404
+            return render_template("book_detail.html", book=None), 404
+        except ValueError as exc:
+            if wants_json:
+                return jsonify({"error": str(exc)}), 400
+            conn = get_connection()
+            book = conn.execute(
+                """
+                SELECT b.id, b.title, b.course_code, b.condition, b.price,
+                       b.image_url, b.status, b.meeting_point, u.name AS seller_name
+                FROM books b
+                LEFT JOIN users u ON b.seller_id = u.id
+                WHERE b.id = ?
+                """,
+                (book_id,),
+            ).fetchone()
+            conn.close()
+            return (
+                render_template(
+                    "book_detail.html",
+                    book=book,
+                    meeting_points=get_campus_meeting_points(),
+                    meeting_point_error=str(exc),
+                ),
+                400,
+            )
+
+        if wants_json:
+            return (
+                jsonify(
+                    {
+                        "book": updated_book,
+                        "meeting_point": updated_book["meeting_point"],
+                    }
+                ),
+                200,
+            )
+
+        return redirect(url_for("book_details", book_id=book_id))
 
     return app
-
 
 if __name__ == "__main__":
     application = create_app()

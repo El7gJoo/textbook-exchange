@@ -98,6 +98,24 @@ def search_books_by_course_code(course_code):
     conn.close()
     return [dict(row) for row in rows]
 
+def search_books_by_title(title):
+    normalized_title = (title or "").strip()
+    if not normalized_title:
+        return []
+
+    conn = get_connection()
+    sql = """
+        SELECT id, title, course_code, condition, price,
+               image_url, seller_id, status
+        FROM books
+        WHERE LOWER(TRIM(title)) LIKE ?
+          AND (status = 'available' OR status IS NULL)
+        ORDER BY id DESC
+    """
+    rows = conn.execute(sql, (f"%{normalized_title.lower()}%",)).fetchall()
+    conn.close()
+    return [dict(row) for row in rows]
+
 
 def set_book_meeting_point(book_id, meeting_point):
     cleaned_point = (meeting_point or "").strip()

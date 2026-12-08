@@ -1,4 +1,4 @@
-﻿import os
+import os
 import sqlite3
 from flask import (
     Flask,
@@ -11,14 +11,20 @@ from flask import (
 )
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from src.db import get_connection, init_db, search_books_by_course_code
+from src.db import (
+    get_campus_meeting_points,
+    get_connection,
+    init_db,
+    search_books_by_course_code,
+    set_book_meeting_point,
+)
 
 
 def _fetch_book_with_seller(conn, book_id):
     return conn.execute(
         """
         SELECT b.id, b.title, b.course_code, b.condition, b.price,
-               b.image_url, b.seller_id, b.status,
+               b.image_url, b.seller_id, b.status, b.meeting_point,
                u.name AS seller_name
         FROM books b
         LEFT JOIN users u ON b.seller_id = u.id
@@ -190,7 +196,61 @@ def create_app():
         if book is None:
             return render_template("book_detail.html", book=None), 404
 
-        return render_template("book_detail.html", book=book)
+        return render_template(
+            "book_detail.html",
+            book=book,
+            meeting_points=get_campus_meeting_points(),
+        )
+
+    @app.route("/books/<int:book_id>/meeting-point", methods=["POST"])
+    def choose_meeting_point(book_id):
+        payload = request.get_json(silent=True)
+        if isinstance(payload, dict) and "meeting_point" in payload:
+            meeting_point = payload.get("meeting_point")
+            wants_json = True
+        else:
+            meeting_point = request.form.get("meeting_point", "")
+            wants_json = (
+                request.accept_mimetypes.best_match(
+                    ["application/json", "text/html"]
+                )
+                == "application/json"
+            )
+
+        try:
+            updated_book = set_book_meeting_point(book_id, meeting_point)
+        except LookupError as exc:
+            if wants_json:
+                return jsonify({"error": str(exc)}), 404
+            return render_template("book_detail.html", book=None), 404
+        except ValueError as exc:
+            if wants_json:
+                return jsonify({"error": str(exc)}), 400
+            conn = get_connection()
+            book = _fetch_book_with_seller(conn, book_id)
+            conn.close()
+            return (
+                render_template(
+                    "book_detail.html",
+                    book=book,
+                    meeting_points=get_campus_meeting_points(),
+                    meeting_point_error=str(exc),
+                ),
+                400,
+            )
+
+        if wants_json:
+            return (
+                jsonify(
+                    {
+                        "book": updated_book,
+                        "meeting_point": updated_book["meeting_point"],
+                    }
+                ),
+                200,
+            )
+
+        return redirect(url_for("book_details", book_id=book_id))
 
     @app.route("/books/<int:book_id>/reserve", methods=["POST"])
     def reserve_book(book_id):
@@ -210,7 +270,12 @@ def create_app():
             conn.close()
             err = "You cannot reserve your own book."
             return (
-                render_template("book_detail.html", book=book, error=err),
+                render_template(
+                    "book_detail.html",
+                    book=book,
+                    meeting_points=get_campus_meeting_points(),
+                    error=err,
+                ),
                 400,
             )
 
@@ -224,7 +289,12 @@ def create_app():
             conn.close()
             err = "This book is already reserved."
             return (
-                render_template("book_detail.html", book=book, error=err),
+                render_template(
+                    "book_detail.html",
+                    book=book,
+                    meeting_points=get_campus_meeting_points(),
+                    error=err,
+                ),
                 400,
             )
 
@@ -243,10 +313,13 @@ def create_app():
 
         msg = "Book reserved successfully."
         return render_template(
-            "book_detail.html", book=updated_book, message=msg
+            "book_detail.html",
+            book=updated_book,
+            meeting_points=get_campus_meeting_points(),
+            message=msg,
         )
 
-        @app.route("/my-reserved-books", methods=["GET"])
+    @app.route("/my-reserved-books", methods=["GET"])
     def my_reserved_books():
         if not session.get("user_id"):
             return render_template(

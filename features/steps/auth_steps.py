@@ -2,6 +2,7 @@ import os
 import tempfile
 from behave import given, then, when
 from src.app import create_app
+from src.db import init_db
 
 
 @given("the application database is clean")
@@ -10,6 +11,7 @@ def step_clean_db(context):
     os.close(fd)
     os.environ["DATABASE_PATH"] = db_path
     context.db_path = db_path
+    init_db()
     app = create_app()
     app.config["TESTING"] = True
     context.client = app.test_client()

@@ -18,6 +18,7 @@ from src.db import (
     search_books_by_course_code,
     set_book_meeting_point,
     search_books_by_title,
+    filter_books_by_price,
 
 )
 
@@ -430,6 +431,53 @@ def create_app():
         return redirect(url_for("book_details", book_id=book_id))
 
     return app
+    @app.route("/filter/price")
+    def filter_by_price():
+        min_price = request.args.get("min_price")
+        max_price = request.args.get("max_price")
+        wants_json = (
+            request.args.get("format") == "json"
+            or request.accept_mimetypes.best == "application/json"
+        )
+
+        try:
+            books = filter_books_by_price(
+                min_price=min_price,
+                max_price=max_price,
+            )
+        except ValueError as exc:
+            if wants_json:
+                return jsonify({"error": str(exc)}), 400
+            return (
+                render_template(
+                    "index.html",
+                    user_name=session.get("user_name"),
+                    user_email=session.get("user_email"),
+                    books=[],
+                    min_price=min_price,
+                    max_price=max_price,
+                    price_filter_error=str(exc),
+                ),
+                400,
+            )
+
+        if wants_json:
+            return jsonify(
+                {
+                    "min_price": min_price,
+                    "max_price": max_price,
+                    "books": books,
+                }
+            )
+
+        return render_template(
+            "index.html",
+            user_name=session.get("user_name"),
+            user_email=session.get("user_email"),
+            books=books,
+            min_price=min_price,
+            max_price=max_price,
+        )
 
 
 if __name__ == "__main__":

@@ -86,8 +86,45 @@ def create_app():
     def logout():
         session.clear()
         return redirect(url_for("index"))
+    @app.route("/books/new", methods=["GET", "POST"])
+    def list_book():
+        if not session.get("user_id"):
+            return render_template("list_book.html", error="Login required."), 401
 
-    return app
+        if request.method == "POST":
+            title = request.form.get("title", "").strip()
+            course_code = request.form.get("course_code", "").strip().upper()
+            condition = request.form.get("condition", "").strip()
+            price_raw = request.form.get("price", "").strip()
+            image_url = request.form.get("image_url", "").strip()
+
+            if not title or not course_code or not condition or not price_raw or not image_url:
+                error_msg = "Title, course code, condition, price, and photo are required."
+                return render_template("list_book.html", error=error_msg), 400
+
+            try:
+                price = float(price_raw)
+            except ValueError:
+                return render_template("list_book.html", error="Price must be a valid number."), 400
+
+            if price <= 0:
+                return render_template("list_book.html", error="Price must be greater than 0."), 400
+
+            conn = get_connection()
+            conn.execute(
+                """
+                INSERT INTO books (title, course_code, condition, price, image_url, seller_id)
+                VALUES (?, ?, ?, ?, ?, ?)
+                """,
+                (title, course_code, condition, price, image_url, session["user_id"]),
+            )
+            conn.commit()
+            conn.close()
+            return redirect(url_for("index"))
+
+        return render_template("list_book.html", error=None)
+    
+return app
 
 
 if __name__ == "__main__":

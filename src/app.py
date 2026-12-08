@@ -285,6 +285,19 @@ def create_app():
             (book_id,),
         ).fetchone()
 
+        if book["status"] == "sold":
+            conn.close()
+            err = "This book has already been sold."
+            return (
+                render_template(
+                    "book_detail.html",
+                    book=book,
+                    meeting_points=get_campus_meeting_points(),
+                    error=err,
+                ),
+                400,
+            )
+
         if book["status"] == "reserved" or active_res is not None:
             conn.close()
             err = "This book is already reserved."
@@ -359,6 +372,39 @@ def create_app():
             reservations=reservations_list,
             error=None,
         )
+
+    @app.route("/books/<int:book_id>/mark-sold", methods=["POST"])
+    def mark_book_as_sold(book_id):
+        user_id = session.get("user_id")
+        if not user_id:
+            return render_template("login.html", error="Please log in first."), 401
+
+        conn = get_connection()
+        book = _fetch_book_with_seller(conn, book_id)
+
+        if book is None:
+            conn.close()
+            return render_template("book_detail.html", book=None), 404
+
+        if book["seller_id"] != user_id:
+            conn.close()
+            return (
+                render_template(
+                    "book_detail.html",
+                    book=book,
+                    meeting_points=get_campus_meeting_points(),
+                    error="Only the seller can mark this book as sold.",
+                ),
+                403,
+            )
+
+        conn.execute(
+            "UPDATE books SET status = 'sold' WHERE id = ?",
+            (book_id,),
+        )
+        conn.commit()
+        conn.close()
+        return redirect(url_for("book_details", book_id=book_id))
 
     return app
 

@@ -34,18 +34,26 @@
     <p><strong>Seller:</strong> {{ book.seller_name or "Unknown Seller" }}</p>
     <p>
       <strong>Availability:</strong>
-      {% if book.status == "reserved" %}
+      {% if book.status == "sold" %}
+        Sold
+      {% elif book.status == "reserved" %}
         Reserved
       {% else %}
         Available
       {% endif %}
     </p>
 
-    {% if book.status != "reserved" %}
+    {% if book.status != "sold" %}
+      <form method="POST" action="{{ url_for('mark_book_as_sold', book_id=book.id) }}">
+        <button type="submit">Mark as Sold</button>
+      </form>
+    {% endif %}
+
+    {% if book.status != "reserved" and book.status != "sold" %}
       <form method="POST" action="{{ url_for('reserve_book', book_id=book.id) }}">
         <button type="submit">Reserve Book</button>
       </form>
-    {% else %}
+    {% elif book.status == "reserved" %}
       <p>This book is currently reserved.</p>
     {% endif %}
   {% endif %}

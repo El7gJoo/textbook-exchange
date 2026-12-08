@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Used Textbook Exchange</title></head>
+<body>
+  <h1>Used Textbook Exchange</h1>
+  {% if user_email %}
+    <p>Welcome, {{ user_name }} ({{ user_email }})!</p>
+    <a href="/logout">Logout</a>
+  {% else %}
+    <a href="/register">Register</a> | <a href="/login">Login</a>
+  {% endif %}
+</body>
+</html>

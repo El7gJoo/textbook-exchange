@@ -1,4 +1,4 @@
-import os
+﻿import os
 import sqlite3
 from flask import (
     Flask,
@@ -12,6 +12,20 @@ from flask import (
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from src.db import get_connection, init_db, search_books_by_course_code
+
+
+def _fetch_book_with_seller(conn, book_id):
+    return conn.execute(
+        """
+        SELECT b.id, b.title, b.course_code, b.condition, b.price,
+               b.image_url, b.seller_id, b.status,
+               u.name AS seller_name
+        FROM books b
+        LEFT JOIN users u ON b.seller_id = u.id
+        WHERE b.id = ?
+        """,
+        (book_id,),
+    ).fetchone()
 
 
 def create_app():
@@ -99,7 +113,8 @@ def create_app():
     @app.route("/books/new", methods=["GET", "POST"])
     def list_book():
         if not session.get("user_id"):
-            return render_template("login.html", error="Please log in first."), 401
+            err = "Please log in first."
+            return render_template("login.html", error=err), 401
 
         if request.method == "POST":
             title = request.form.get("title", "").strip()
@@ -122,9 +137,17 @@ def create_app():
 
             conn = get_connection()
             conn.execute(
-                "INSERT INTO books (title, course_code, condition, price, image_url, seller_id) "
+                "INSERT INTO books "
+                "(title, course_code, condition, price, image_url, seller_id) "
                 "VALUES (?, ?, ?, ?, ?, ?)",
-                (title, course_code, condition, price, image_url, session["user_id"]),
+                (
+                    title,
+                    course_code,
+                    condition,
+                    price,
+                    image_url,
+                    session["user_id"],
+                ),
             )
             conn.commit()
             conn.close()
@@ -161,22 +184,67 @@ def create_app():
     @app.route("/books/<int:book_id>")
     def book_details(book_id):
         conn = get_connection()
-        book = conn.execute(
-            """
-            SELECT b.id, b.title, b.course_code, b.condition, b.price,
-                   b.image_url, b.status, u.name AS seller_name
-            FROM books b
-            LEFT JOIN users u ON b.seller_id = u.id
-            WHERE b.id = ?
-            """,
-            (book_id,),
-        ).fetchone()
+        book = _fetch_book_with_seller(conn, book_id)
         conn.close()
 
         if book is None:
             return render_template("book_detail.html", book=None), 404
 
         return render_template("book_detail.html", book=book)
+
+    @app.route("/books/<int:book_id>/reserve", methods=["POST"])
+    def reserve_book(book_id):
+        buyer_id = session.get("user_id")
+        if not buyer_id:
+            err = "Please log in to reserve a book."
+            return render_template("login.html", error=err), 401
+
+        conn = get_connection()
+        book = _fetch_book_with_seller(conn, book_id)
+
+        if book is None:
+            conn.close()
+            return render_template("book_detail.html", book=None), 404
+
+        if book["seller_id"] == buyer_id:
+            conn.close()
+            err = "You cannot reserve your own book."
+            return (
+                render_template("book_detail.html", book=book, error=err),
+                400,
+            )
+
+        active_res = conn.execute(
+            "SELECT id FROM reservations "
+            "WHERE book_id = ? AND status = 'active'",
+            (book_id,),
+        ).fetchone()
+
+        if book["status"] == "reserved" or active_res is not None:
+            conn.close()
+            err = "This book is already reserved."
+            return (
+                render_template("book_detail.html", book=book, error=err),
+                400,
+            )
+
+        conn.execute(
+            "INSERT INTO reservations (book_id, buyer_id, status) "
+            "VALUES (?, ?, 'active')",
+            (book_id, buyer_id),
+        )
+        conn.execute(
+            "UPDATE books SET status = 'reserved' WHERE id = ?",
+            (book_id,),
+        )
+        conn.commit()
+        updated_book = _fetch_book_with_seller(conn, book_id)
+        conn.close()
+
+        msg = "Book reserved successfully."
+        return render_template(
+            "book_detail.html", book=updated_book, message=msg
+        )
 
     return app
 

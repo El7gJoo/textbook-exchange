@@ -87,9 +87,33 @@ def create_app():
         session.clear()
         return redirect(url_for("index"))
 
+
+
+
+
+
+    
+    @app.route("/books/<int:book_id>")
+    def book_details(book_id):
+        conn = get_connection()
+        book = conn.execute(
+            """
+            SELECT b.id, b.title, b.course_code, b.condition, b.price,
+                   b.image_url, b.status, u.name AS seller_name
+            FROM books b
+            LEFT JOIN users u ON b.seller_id = u.id
+            WHERE b.id = ?
+            """,
+            (book_id,),
+        ).fetchone()
+        conn.close()
+
+        if book is None:
+            return render_template("book_detail.html", book=None), 404
+
+        return render_template("book_detail.html", book=book)
     return app
-
-
+        
 if __name__ == "__main__":
     application = create_app()
     application.run(debug=True)

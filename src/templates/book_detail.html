@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
@@ -7,6 +7,14 @@
 </head>
 <body>
   <a href="{{ url_for('index') }}">Back to Home</a>
+
+  {% if error %}
+    <p role="alert"><strong>Error:</strong> {{ error }}</p>
+  {% endif %}
+
+  {% if message %}
+    <p role="status"><strong>Success:</strong> {{ message }}</p>
+  {% endif %}
 
   {% if not book %}
     <h1>Book Not Found</h1>
@@ -34,7 +42,9 @@
     </p>
 
     {% if book.status != "reserved" %}
-      <a href="/books/{{ book.id }}/reserve">Reserve Book</a>
+      <form method="POST" action="{{ url_for('reserve_book', book_id=book.id) }}">
+        <button type="submit">Reserve Book</button>
+      </form>
     {% else %}
       <p>This book is currently reserved.</p>
     {% endif %}

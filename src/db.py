@@ -62,8 +62,24 @@ def init_db():
         """
     )
     _ensure_books_meeting_point_column(conn)
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS reservations (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            book_id INTEGER NOT NULL,
+            buyer_id INTEGER NOT NULL,
+            meeting_point TEXT,
+            status TEXT DEFAULT 'active',
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY (book_id) REFERENCES books(id),
+            FOREIGN KEY (buyer_id) REFERENCES users(id)
+        )
+        """
+    )
     conn.commit()
     conn.close()
+
+
 def search_books_by_course_code(course_code):
     normalized_code = (course_code or "").strip().upper()
     if not normalized_code:

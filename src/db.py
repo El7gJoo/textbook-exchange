@@ -1,4 +1,4 @@
-import os
+﻿import os
 import sqlite3
 
 
@@ -38,3 +38,22 @@ def init_db():
     """)
     conn.commit()
     conn.close()
+
+
+def search_books_by_course_code(course_code):
+    normalized_code = (course_code or "").strip().upper()
+    if not normalized_code:
+        return []
+
+    conn = get_connection()
+    sql = """
+        SELECT id, title, course_code, condition, price,
+               image_url, seller_id, status
+        FROM books
+        WHERE UPPER(TRIM(course_code)) = ?
+          AND (status = 'available' OR status IS NULL)
+        ORDER BY id DESC
+    """
+    rows = conn.execute(sql, (normalized_code,)).fetchall()
+    conn.close()
+    return [dict(row) for row in rows]

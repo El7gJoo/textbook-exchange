@@ -319,7 +319,7 @@ def create_app():
             message=msg,
         )
 
-        @app.route("/my-reserved-books", methods=["GET"])
+    @app.route("/my-reserved-books", methods=["GET"])
     def my_reserved_books():
         if not session.get("user_id"):
             return render_template(

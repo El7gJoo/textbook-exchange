@@ -150,3 +150,20 @@ def set_book_meeting_point(book_id, meeting_point):
     ).fetchone()
     conn.close()
     return dict(updated)
+    def filter_books_by_condition(condition):
+    normalized_condition = (condition or "").strip().lower()
+    if not normalized_condition:
+        return []
+
+    conn = get_connection()
+    sql = """
+        SELECT id, title, course_code, condition, price,
+               image_url, seller_id, status
+        FROM books
+        WHERE LOWER(TRIM(condition)) = ?
+          AND (status = 'available' OR status IS NULL)
+        ORDER BY id DESC
+    """
+    rows = conn.execute(sql, (normalized_condition,)).fetchall()
+    conn.close()
+    return [dict(row) for row in rows]

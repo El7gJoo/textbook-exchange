@@ -246,6 +246,47 @@ def create_app():
             "book_detail.html", book=updated_book, message=msg
         )
 
+        @app.route("/my-reserved-books", methods=["GET"])
+    def my_reserved_books():
+        if not session.get("user_id"):
+            return render_template(
+                "my_reserved_books.html",
+                reservations=[],
+                error="Login required.",
+            ), 401
+
+        conn = get_connection()
+        rows = conn.execute(
+            """
+            SELECT
+                r.id AS reservation_id,
+                r.book_id,
+                r.meeting_point,
+                r.status AS reservation_status,
+                r.created_at,
+                b.title AS book_title,
+                b.course_code,
+                b.price,
+                u.id AS buyer_id,
+                u.name AS buyer_name,
+                u.email AS buyer_email
+            FROM reservations r
+            JOIN books b ON r.book_id = b.id
+            JOIN users u ON r.buyer_id = u.id
+            WHERE b.seller_id = ?
+            ORDER BY r.id DESC
+            """,
+            (session["user_id"],),
+        ).fetchall()
+        conn.close()
+
+        reservations_list = [dict(row) for row in rows]
+        return render_template(
+            "my_reserved_books.html",
+            reservations=reservations_list,
+            error=None,
+        )
+
     return app
 
 

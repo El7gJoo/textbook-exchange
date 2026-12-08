@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% if book %}{{ book.title }} - Book Details{% else %}Book Not Found{% endif %}</title>
+</head>
+<body>
+  <a href="{{ url_for('index') }}">Back to Home</a>
+
+  {% if not book %}
+    <h1>Book Not Found</h1>
+    <p>The requested book could not be found.</p>
+  {% else %}
+    <h1>{{ book.title }}</h1>
+
+    {% if book.image_url %}
+      <img src="{{ book.image_url }}" alt="{{ book.title }}" width="240">
+    {% else %}
+      <p>No photo available.</p>
+    {% endif %}
+
+    <p><strong>Course Code:</strong> {{ book.course_code }}</p>
+    <p><strong>Condition:</strong> {{ book.condition }}</p>
+    <p><strong>Price:</strong> {{ book.price }} EGP</p>
+    <p><strong>Seller:</strong> {{ book.seller_name or "Unknown Seller" }}</p>
+    <p>
+      <strong>Availability:</strong>
+      {% if book.status == "reserved" %}
+        Reserved
+      {% else %}
+        Available
+      {% endif %}
+    </p>
+
+    {% if book.status != "reserved" %}
+      <a href="/books/{{ book.id }}/reserve">Reserve Book</a>
+    {% else %}
+      <p>This book is currently reserved.</p>
+    {% endif %}
+  {% endif %}
+</body>
+</html>

@@ -103,7 +103,7 @@ def create_app():
                 if price <= 0:
                     raise ValueError
             except ValueError:
-                error_msg = "Price must be a positive number."
+                error_msg = "Price must be greater than 0."
                 return render_template("list_book.html", error=error_msg), 400
 
             conn = get_connection()

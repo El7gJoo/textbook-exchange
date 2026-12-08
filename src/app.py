@@ -136,6 +136,7 @@ def create_app():
         session.clear()
         return redirect(url_for("index"))
     @app.route("/books/<int:book_id>")
+
     def book_details(book_id):
         conn = get_connection()
         book = conn.execute(
@@ -154,7 +155,7 @@ def create_app():
             return render_template("book_detail.html", book=None), 404
 
         return render_template("book_detail.html", book=book)
-    return app 
+          return app
 
 
 if __name__ == "__main__":

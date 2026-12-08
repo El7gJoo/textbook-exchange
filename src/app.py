@@ -2,7 +2,6 @@
 import sqlite3
 from flask import (
     Flask,
-    jsonify,
     redirect,
     render_template,
     request,
@@ -11,7 +10,7 @@ from flask import (
 )
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from src.db import get_connection, init_db, search_books_by_course_code
+from src.db import get_connection, init_db
 
 
 def create_app():
@@ -136,13 +135,6 @@ def create_app():
     def logout():
         session.clear()
         return redirect(url_for("index"))
-
-
-
-
-
-
-    
     @app.route("/books/<int:book_id>")
     def book_details(book_id):
         conn = get_connection()
@@ -162,8 +154,9 @@ def create_app():
             return render_template("book_detail.html", book=None), 404
 
         return render_template("book_detail.html", book=book)
-    return app
-        
+    return app 
+
+
 if __name__ == "__main__":
     application = create_app()
     application.run(debug=True)

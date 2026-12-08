@@ -36,6 +36,18 @@ def init_db():
             FOREIGN KEY (seller_id) REFERENCES users(id)
         )
     """)
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS reservations (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            book_id INTEGER NOT NULL,
+            buyer_id INTEGER NOT NULL,
+            meeting_point TEXT,
+            status TEXT DEFAULT 'active',
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY (book_id) REFERENCES books(id),
+            FOREIGN KEY (buyer_id) REFERENCES users(id)
+        )
+    """)
     conn.commit()
     conn.close()
 

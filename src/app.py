@@ -82,6 +82,42 @@ def create_app():
 
         return render_template("login.html", error=None)
 
+    @app.route("/books/new", methods=["GET", "POST"])
+    def list_book():
+        if not session.get("user_id"):
+            return render_template("login.html", error="Please log in first."), 401
+
+        if request.method == "POST":
+            title = request.form.get("title", "").strip()
+            course_code = request.form.get("course_code", "").strip().upper()
+            condition = request.form.get("condition", "").strip()
+            price_raw = request.form.get("price", "").strip()
+            image_url = request.form.get("image_url", "").strip()
+
+            if not title or not course_code or not condition or not price_raw:
+                error_msg = "All required fields must be filled."
+                return render_template("list_book.html", error=error_msg), 400
+
+            try:
+                price = float(price_raw)
+                if price <= 0:
+                    raise ValueError
+            except ValueError:
+                error_msg = "Price must be a positive number."
+                return render_template("list_book.html", error=error_msg), 400
+
+            conn = get_connection()
+            conn.execute(
+                "INSERT INTO books (title, course_code, condition, price, image_url, seller_id) "
+                "VALUES (?, ?, ?, ?, ?, ?)",
+                (title, course_code, condition, price, image_url, session["user_id"]),
+            )
+            conn.commit()
+            conn.close()
+            return redirect(url_for("index"))
+
+        return render_template("list_book.html", error=None)
+
     @app.route("/logout")
     def logout():
         session.clear()

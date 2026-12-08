@@ -1,4 +1,4 @@
-﻿Feature: Reserve an available book
+Feature: Reserve an available book
   As a buyer
   I want to reserve an available book
   So that nobody else takes it before I meet the seller

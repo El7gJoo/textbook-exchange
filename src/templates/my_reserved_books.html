@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>My Reserved Books</title>
+</head>
+<body>
+  <h1>Reservations on My Books</h1>
+  {% if error %}
+    <p class="error">{{ error }}</p>
+  {% endif %}
+
+  {% if reservations %}
+    <ul>
+      {% for item in reservations %}
+        <li>
+          <strong>{{ item.book_title }}</strong> ({{ item.course_code }}) -
+          Buyer: {{ item.buyer_name }} ({{ item.buyer_email }}) -
+          Meeting point: {{ item.meeting_point or "Not specified" }} -
+          Status: {{ item.reservation_status }}
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p>No reservations yet.</p>
+  {% endif %}
+</body>
+</html>

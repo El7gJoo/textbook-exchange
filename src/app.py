@@ -12,6 +12,7 @@ from flask import (
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from src.db import (
+    cancel_reservation,
     delete_book_by_moderator,
     delete_book_by_seller,
     expire_stale_reservations,
@@ -202,6 +203,14 @@ def create_app():
         expire_stale_reservations()
         conn = get_connection()
         book = _fetch_book_with_seller(conn, book_id)
+        active_reservation = None
+        if book is not None:
+            active_reservation = conn.execute(
+                "SELECT id, buyer_id, status FROM reservations "
+                "WHERE book_id = ? AND status = 'active' "
+                "ORDER BY id DESC LIMIT 1",
+                (book_id,),
+            ).fetchone()
         conn.close()
 
         if book is None:
@@ -210,6 +219,7 @@ def create_app():
         return render_template(
             "book_detail.html",
             book=book,
+            active_reservation=active_reservation,
             meeting_points=get_campus_meeting_points(),
             is_moderator=is_user_moderator(session.get("user_id")),
         )
@@ -639,6 +649,55 @@ def create_app():
             min_price=min_price,
             max_price=max_price,
         )
+
+    @app.route("/reservations/<int:reservation_id>/cancel", methods=["POST"])
+    def cancel_book_reservation(reservation_id):
+        wants_json = (
+            request.args.get("format") == "json"
+            or request.accept_mimetypes.best == "application/json"
+        )
+        buyer_id = session.get("user_id")
+        if not buyer_id:
+            err = "Please log in to cancel a reservation."
+            if wants_json:
+                return jsonify({"error": err}), 401
+            return render_template("login.html", error=err), 401
+
+        try:
+            updated = cancel_reservation(
+                reservation_id=reservation_id,
+                buyer_id=buyer_id,
+            )
+        except LookupError as exc:
+            if wants_json:
+                return jsonify({"error": str(exc)}), 404
+            return render_template("book_detail.html", book=None), 404
+        except PermissionError as exc:
+            if wants_json:
+                return jsonify({"error": str(exc)}), 403
+            return (
+                render_template(
+                    "my_reserved_books.html",
+                    reservations=[],
+                    error=str(exc),
+                ),
+                403,
+            )
+        except ValueError as exc:
+            if wants_json:
+                return jsonify({"error": str(exc)}), 400
+            return (
+                render_template(
+                    "my_reserved_books.html",
+                    reservations=[],
+                    error=str(exc),
+                ),
+                400,
+            )
+
+        if wants_json:
+            return jsonify({"cancelled": True, "reservation": updated}), 200
+        return redirect(url_for("book_details", book_id=updated["book_id"]))
 
     return app
 

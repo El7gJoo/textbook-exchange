@@ -55,6 +55,11 @@
       </form>
     {% elif book.status == "reserved" %}
       <p>This book is currently reserved.</p>
+      {% if active_reservation and session.get("user_id") == active_reservation.buyer_id %}
+        <form method="POST" action="{{ url_for('cancel_book_reservation', reservation_id=active_reservation.id) }}">
+          <button type="submit">Cancel Reservation</button>
+        </form>
+      {% endif %}
     {% endif %}
 
     {% if is_moderator %}

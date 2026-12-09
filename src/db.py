@@ -370,6 +370,65 @@ def update_book_listing(
     ).fetchone()
     conn.close()
     return dict(updated)
+
+
+def filter_books_by_price(min_price=None, max_price=None):
+    if min_price is None and max_price is None:
+        return []
+
+    parsed_min = None
+    parsed_max = None
+
+    if min_price is not None and str(min_price).strip() != "":
+        try:
+            parsed_min = float(min_price)
+        except (TypeError, ValueError) as exc:
+            raise ValueError("Invalid minimum price.") from exc
+        if parsed_min < 0:
+            raise ValueError("Minimum price cannot be negative.")
+
+    if max_price is not None and str(max_price).strip() != "":
+        try:
+            parsed_max = float(max_price)
+        except (TypeError, ValueError) as exc:
+            raise ValueError("Invalid maximum price.") from exc
+        if parsed_max < 0:
+            raise ValueError("Maximum price cannot be negative.")
+
+    if parsed_min is None and parsed_max is None:
+        return []
+
+    if (
+        parsed_min is not None
+        and parsed_max is not None
+        and parsed_min > parsed_max
+    ):
+        raise ValueError("Minimum price cannot exceed maximum price.")
+
+    conn = get_connection()
+    sql = """
+        SELECT id, title, course_code, condition, price,
+               image_url, seller_id, status
+        FROM books
+        WHERE (status = 'available' OR status IS NULL)
+    """
+    params = []
+
+    if parsed_min is not None:
+        sql += " AND price >= ?"
+        params.append(parsed_min)
+
+    if parsed_max is not None:
+        sql += " AND price <= ?"
+        params.append(parsed_max)
+
+    sql += " ORDER BY id DESC"
+
+    rows = conn.execute(sql, tuple(params)).fetchall()
+    conn.close()
+    return [dict(row) for row in rows]
+
+
 def cancel_reservation(reservation_id, buyer_id):
     conn = get_connection()
     reservation = conn.execute(
@@ -413,4 +472,3 @@ def cancel_reservation(reservation_id, buyer_id):
     ).fetchone()
     conn.close()
     return dict(updated)
-    

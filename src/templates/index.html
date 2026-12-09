@@ -9,5 +9,13 @@
   {% else %}
     <a href="/register">Register</a> | <a href="/login">Login</a>
   {% endif %}
+
+  {% if books %}
+    <ul>
+      {% for book in books %}
+        <li>{{ book.title }} - {{ book.course_code }} ({{ book.condition }}) - {{ book.price }} EGP</li>
+      {% endfor %}
+    </ul>
+  {% endif %}
 </body>
 </html>

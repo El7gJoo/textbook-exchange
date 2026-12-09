@@ -1,4 +1,4 @@
-﻿import os
+import os
 import sqlite3
 from flask import (
     Flask,
@@ -19,6 +19,7 @@ from src.db import (
     init_db,
     is_user_moderator,
     search_books_by_course_code,
+    filter_books_by_condition,
     search_books_by_title,
     set_book_meeting_point,
 )
@@ -274,6 +275,26 @@ def create_app():
             user_email=session.get("user_email"),
             books=books,
             search_title=title,
+        )
+
+    @app.route("/filter/condition")
+    def filter_by_condition():
+        condition = request.args.get("condition", "").strip()
+        books = filter_books_by_condition(condition) if condition else []
+
+        wants_json = (
+            request.args.get("format") == "json"
+            or request.accept_mimetypes.best == "application/json"
+        )
+        if wants_json:
+            return jsonify({"condition": condition, "books": books})
+
+        return render_template(
+            "index.html",
+            user_name=session.get("user_name"),
+            user_email=session.get("user_email"),
+            books=books,
+            filter_condition=condition,
         )
 
     @app.route("/books/<int:book_id>/reserve", methods=["POST"])

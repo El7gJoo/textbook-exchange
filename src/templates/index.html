@@ -1,21 +1,108 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><title>Used Textbook Exchange</title></head>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Used Textbook Exchange</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
 <body>
-  <h1>Used Textbook Exchange</h1>
-  {% if user_email %}
-    <p>Welcome, {{ user_name }} ({{ user_email }})!</p>
-    <a href="/logout">Logout</a>
-  {% else %}
-    <a href="/register">Register</a> | <a href="/login">Login</a>
-  {% endif %}
+  <nav class="navbar">
+    <div class="nav-container">
+      <a href="/" class="brand">Used Textbook Exchange</a>
+      <div class="nav-links">
+        <a href="/">Browse Books</a>
+        <a href="/books/new" class="nav-btn-primary">+ Sell a Book</a>
+        <a href="/my-reserved-books">My Reservations</a>
+        {% if user_email %}
+          <span class="user-pill">Welcome, {{ user_name }} ({{ user_email }})!</span>
+          <a href="/logout">Logout</a>
+        {% else %}
+          <a href="/login">Login</a>
+          <a href="/register">Register</a>
+        {% endif %}
+      </div>
+    </div>
+  </nav>
 
-  {% if books %}
-    <ul>
-      {% for book in books %}
-        <li>{{ book.title }} - {{ book.course_code }} ({{ book.condition }}) - {{ book.price }} EGP</li>
-      {% endfor %}
-    </ul>
-  {% endif %}
+  <main class="container">
+    <section class="hero">
+      <h1>Campus Used Textbook Marketplace</h1>
+      <p>Buy, reserve, and sell verified university programming &amp; engineering textbooks directly with fellow students on campus.</p>
+    </section>
+
+    <section class="filter-card">
+      <form method="get" action="/" class="filter-grid">
+        <div class="field-group">
+          <label for="q">Search Title</label>
+          <input type="text" id="q" name="q" placeholder="e.g. Python, AI, CSS..." value="{{ request.args.get('q', '') }}">
+        </div>
+        <div class="field-group">
+          <label for="course_code">Course Code</label>
+          <input type="text" id="course_code" name="course_code" placeholder="e.g. CS101, AI304" value="{{ request.args.get('course_code', '') }}">
+        </div>
+        <div class="field-group">
+          <label for="condition">Condition</label>
+          <select id="condition" name="condition">
+            <option value="">All Conditions</option>
+            {% for cond in ['New', 'Like New', 'Good', 'Fair'] %}
+              <option value="{{ cond }}" {% if request.args.get('condition') == cond %}selected{% endif %}>{{ cond }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="field-group">
+          <label for="min_price">Min Price (EGP)</label>
+          <input type="number" step="1" id="min_price" name="min_price" placeholder="0" value="{{ request.args.get('min_price', '') }}">
+        </div>
+        <div class="field-group">
+          <label for="max_price">Max Price (EGP)</label>
+          <input type="number" step="1" id="max_price" name="max_price" placeholder="1000" value="{{ request.args.get('max_price', '') }}">
+        </div>
+        <div class="field-group" style="display:flex; gap:0.5rem;">
+          <button type="submit" class="btn btn-primary" style="flex:1;">Filter</button>
+          <a href="/" class="btn btn-secondary">Reset</a>
+        </div>
+      </form>
+    </section>
+
+    <h2>Available &amp; Listed Textbooks ({{ books|length if books else 0 }})</h2>
+
+    {% if books %}
+      <div class="books-grid">
+        {% for book in books %}
+          <article class="book-card">
+            <a href="{{ url_for('book_details', book_id=book.id) }}" class="book-cover-wrap">
+              {% if book.image_url %}
+                <img src="{{ book.image_url }}" alt="{{ book.title }}" loading="lazy">
+              {% else %}
+                <div class="book-placeholder">{{ book.course_code }}<br>No Cover Image</div>
+              {% endif %}
+              {% set st = book.status or 'available' %}
+              <span class="status-badge status-{{ st }}">{{ st }}</span>
+            </a>
+            <div class="book-body">
+              <span class="course-tag">{{ book.course_code }}</span>
+              <h3 class="book-title"><a href="{{ url_for('book_details', book_id=book.id) }}">{{ book.title }}</a></h3>
+              <p class="book-meta">
+                Condition: <strong>{{ book.condition }}</strong>
+                {% if book.seller_name %}<br>Seller: {{ book.seller_name }}{% endif %}
+                <span style="display:none;">{{ book.title }} - {{ book.course_code }} ({{ book.condition }}) - {{ book.price }} EGP</span>
+              </p>
+              <div class="book-footer">
+                <span class="book-price">{{ book.price }} EGP</span>
+                <a href="{{ url_for('book_details', book_id=book.id) }}" class="btn btn-primary">View Details</a>
+              </div>
+            </div>
+          </article>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="filter-card" style="text-align:center; padding:3rem 1rem;">
+        <h3>No textbooks matched your search</h3>
+        <p style="color:var(--muted); margin:0.5rem 0 1rem;">Try clearing your filters or list a new book for sale.</p>
+        <a href="/" class="btn btn-secondary">Show All Books</a>
+      </div>
+    {% endif %}
+  </main>
 </body>
 </html>

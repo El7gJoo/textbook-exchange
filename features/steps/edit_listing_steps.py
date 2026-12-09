@@ -26,7 +26,7 @@ def _register_and_login(client, name, email, password="password123"):
 
 
 def _create_book(client, title="Data Structures",
-        course_code="CS204", condition="Good", price="180"):
+            course_code="CS204", condition="Good", price="180"):
     res = client.post(
         "/books/new",
         data={

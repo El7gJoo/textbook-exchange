@@ -1,4 +1,4 @@
-﻿from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone
 import os
 import sqlite3
 
@@ -27,8 +27,7 @@ def get_campus_meeting_points():
 
 def _ensure_books_meeting_point_column(conn):
     columns = {
-        row["name"]
-        for row in conn.execute("PRAGMA table_info(books)").fetchall()
+        row["name"] for row in conn.execute("PRAGMA table_info(books)").fetchall()
     }
     if "meeting_point" not in columns:
         conn.execute("ALTER TABLE books ADD COLUMN meeting_point TEXT")
@@ -36,18 +35,15 @@ def _ensure_books_meeting_point_column(conn):
 
 def init_db():
     conn = get_connection()
-    conn.execute(
-        """
+    conn.execute("""
         CREATE TABLE IF NOT EXISTS users (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             name TEXT NOT NULL,
             email TEXT NOT NULL UNIQUE,
             password_hash TEXT NOT NULL
         )
-        """
-    )
-    conn.execute(
-        """
+        """)
+    conn.execute("""
         CREATE TABLE IF NOT EXISTS books (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             title TEXT NOT NULL,
@@ -60,11 +56,9 @@ def init_db():
             meeting_point TEXT,
             FOREIGN KEY (seller_id) REFERENCES users(id)
         )
-        """
-    )
+        """)
     _ensure_books_meeting_point_column(conn)
-    conn.execute(
-        """
+    conn.execute("""
         CREATE TABLE IF NOT EXISTS reservations (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             book_id INTEGER NOT NULL,
@@ -75,8 +69,7 @@ def init_db():
             FOREIGN KEY (book_id) REFERENCES books(id),
             FOREIGN KEY (buyer_id) REFERENCES users(id)
         )
-        """
-    )
+        """)
     conn.commit()
     conn.close()
 
@@ -98,14 +91,12 @@ def expire_stale_reservations(now=None):
 
     cutoff = current_time - timedelta(hours=48)
     conn = get_connection()
-    active_rows = conn.execute(
-        """
+    active_rows = conn.execute("""
         SELECT r.id AS reservation_id, r.book_id, r.created_at, b.status
         FROM reservations r
         JOIN books b ON r.book_id = b.id
         WHERE r.status = 'active'
-        """
-    ).fetchall()
+        """).fetchall()
 
     expired_count = 0
     for row in active_rows:
@@ -147,6 +138,7 @@ def search_books_by_course_code(course_code):
     rows = conn.execute(sql, (normalized_code,)).fetchall()
     conn.close()
     return [dict(row) for row in rows]
+
 
 def search_books_by_title(title):
     normalized_title = (title or "").strip()
@@ -200,7 +192,9 @@ def set_book_meeting_point(book_id, meeting_point):
     ).fetchone()
     conn.close()
     return dict(updated)
-    def filter_books_by_condition(condition):
+
+
+def filter_books_by_condition(condition):
     normalized_condition = (condition or "").strip().lower()
     if not normalized_condition:
         return []

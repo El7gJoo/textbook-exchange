@@ -252,8 +252,8 @@ def create_app():
             return (
                 jsonify(
                     {
-                    "book": updated_book,
-                    "meeting_point": updated_book["meeting_point"],
+                        "book": updated_book,
+                        "meeting_point": updated_book["meeting_point"],
                     }
                 ),
                 200,
@@ -511,7 +511,88 @@ def create_app():
             return jsonify({"deleted": True, "book_id": book_id}), 200
         return redirect(url_for("index"))
 
+    @app.route("/books/<int:book_id>/edit", methods=["POST"])
+    def edit_book_listing(book_id):
+        payload = request.get_json(silent=True)
+        is_json_body = isinstance(payload, dict)
+        wants_json = (
+            is_json_body
+            or request.args.get("format") == "json"
+            or request.accept_mimetypes.best == "application/json"
+        )
+
+        user_id = session.get("user_id")
+        if not user_id:
+            err = "Please log in first."
+            if wants_json:
+                return jsonify({"error": err}), 401
+            return render_template("login.html", error=err), 401
+
+        conn = get_connection()
+        current_book = _fetch_book_with_seller(conn, book_id)
+        conn.close()
+
+        if current_book is None:
+            if wants_json:
+                return jsonify({"error": "Book not found."}), 404
+            return render_template("book_detail.html", book=None), 404
+
+        source = payload if is_json_body else request.form
+        title = source.get("title", current_book["title"])
+        course_code = source.get("course_code", current_book["course_code"])
+        condition = source.get("condition", current_book["condition"])
+        price = source.get("price", current_book["price"])
+        image_url = source.get("image_url", current_book["image_url"])
+        meeting_point = source.get("meeting_point", current_book["meeting_point"])
+
+        try:
+            updated_book = update_book_listing(
+                book_id=book_id,
+                seller_id=user_id,
+                title=title,
+                course_code=course_code,
+                condition=condition,
+                price=price,
+                image_url=image_url,
+                meeting_point=meeting_point,
+            )
+        except LookupError as exc:
+            if wants_json:
+                return jsonify({"error": str(exc)}), 404
+            return render_template("book_detail.html", book=None), 404
+        except PermissionError as exc:
+            if wants_json:
+                return jsonify({"error": str(exc)}), 403
+            return (
+                render_template(
+                    "book_detail.html",
+                    book=current_book,
+                    meeting_points=get_campus_meeting_points(),
+                    is_moderator=is_user_moderator(user_id),
+                    error=str(exc),
+                ),
+                403,
+            )
+        except ValueError as exc:
+            if wants_json:
+                return jsonify({"error": str(exc)}), 400
+            return (
+                render_template(
+                    "book_detail.html",
+                    book=current_book,
+                    meeting_points=get_campus_meeting_points(),
+                    is_moderator=is_user_moderator(user_id),
+                    error=str(exc),
+                ),
+                400,
+            )
+
+        if wants_json:
+            return jsonify({"book": updated_book}), 200
+        return redirect(url_for("book_details", book_id=book_id))
+
     return app
+
 
 if __name__ == "__main__":
     application = create_app()

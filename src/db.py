@@ -138,7 +138,6 @@ def delete_book_by_seller(book_id, seller_id):
     return "deleted"
 
 
-
 def _parse_timestamp(value):
     if isinstance(value, datetime):
         dt = value
@@ -276,6 +275,7 @@ def filter_books_by_condition(condition):
     rows = conn.execute(sql, (normalized_condition,)).fetchall()
     conn.close()
     return [dict(row) for row in rows]
+
 
 def update_book_listing(
     book_id,

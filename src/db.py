@@ -114,6 +114,31 @@ def delete_book_by_moderator(book_id):
     return True
 
 
+def delete_book_by_seller(book_id, seller_id):
+    if not seller_id:
+        return "unauthorized"
+
+    conn = get_connection()
+    book = conn.execute(
+        "SELECT id, seller_id FROM books WHERE id = ?",
+        (book_id,),
+    ).fetchone()
+    if book is None:
+        conn.close()
+        return "not_found"
+
+    if book["seller_id"] != seller_id:
+        conn.close()
+        return "forbidden"
+
+    conn.execute("DELETE FROM reservations WHERE book_id = ?", (book_id,))
+    conn.execute("DELETE FROM books WHERE id = ?", (book_id,))
+    conn.commit()
+    conn.close()
+    return "deleted"
+
+
+
 def _parse_timestamp(value):
     if isinstance(value, datetime):
         dt = value

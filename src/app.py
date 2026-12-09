@@ -42,7 +42,6 @@ def _fetch_book_with_seller(conn, book_id):
         (book_id,),
     ).fetchone()
 
-
 def create_app():
     app = Flask(__name__, template_folder="templates")
     app.secret_key = os.environ.get("SECRET_KEY", "dev-secret-key-set312")
@@ -650,7 +649,6 @@ def create_app():
             max_price=max_price,
         )
 
-
     @app.route("/reservations/<int:reservation_id>/cancel", methods=["POST"])
     def cancel_book_reservation(reservation_id):
         wants_json = (
@@ -701,7 +699,6 @@ def create_app():
         return redirect(url_for("book_details", book_id=updated["book_id"]))
 
     return app
-
 
 if __name__ == "__main__":
     application = create_app()

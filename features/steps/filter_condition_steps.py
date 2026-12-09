@@ -1,29 +1,9 @@
-from behave import given, then, when
-from src.db import get_connection
-
-
-@given(
-    'an available book exists with title "{title}", course code "{course_code}", '
-    'condition "{condition}", and price "{price}"'
-)
-def step_available_book_with_condition(context, title, course_code, condition, price):
-    conn = get_connection()
-    conn.execute(
-        """
-        INSERT INTO books (title, course_code, condition, price, image_url, status)
-        VALUES (?, ?, ?, ?, '', 'available')
-        """,
-        (title, course_code, condition, float(price)),
-    )
-    conn.commit()
-    conn.close()
+from behave import then, when
 
 
 @when('the student filters books by condition "{condition}"')
 def step_filter_by_condition(context, condition):
-    context.response = context.client.get(
-        f"/filter/condition?condition={condition}"
-    )
+    context.response = context.client.get(f"/filter/condition?condition={condition}")
 
 
 @then('the filter results should include book title "{title}"')

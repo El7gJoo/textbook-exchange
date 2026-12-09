@@ -4,9 +4,7 @@ from behave import given, then, when
 
 def _get_book_id_by_title(db_path, title):
     conn = sqlite3.connect(db_path)
-    row = conn.execute(
-        "SELECT id FROM books WHERE title = ?", (title,)
-    ).fetchone()
+    row = conn.execute("SELECT id FROM books WHERE title = ?", (title,)).fetchone()
     conn.close()
     return row[0]
 
@@ -20,7 +18,9 @@ def _login_as(context, email, password="password123"):
     )
 
 
-@given('"{email}" has listed an available book titled "{title}" for course "{course_code}"')
+@given(
+    '"{email}" has listed an available book titled "{title}" for course "{course_code}"'
+)
 def step_seller_lists_book(context, email, title, course_code):
     _login_as(context, email)
     context.client.post(

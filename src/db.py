@@ -1,5 +1,6 @@
-import os
+﻿import os
 import sqlite3
+from datetime import datetime, timedelta, timezone
 
 
 def get_db_path():
@@ -26,27 +27,33 @@ def get_campus_meeting_points():
 
 def _ensure_books_meeting_point_column(conn):
     columns = {
-        row["name"]
-        for row in conn.execute("PRAGMA table_info(books)").fetchall()
+        row["name"] for row in conn.execute("PRAGMA table_info(books)").fetchall()
     }
     if "meeting_point" not in columns:
         conn.execute("ALTER TABLE books ADD COLUMN meeting_point TEXT")
 
 
+def _ensure_users_role_column(conn):
+    columns = {
+        row["name"] for row in conn.execute("PRAGMA table_info(users)").fetchall()
+    }
+    if "role" not in columns:
+        conn.execute("ALTER TABLE users ADD COLUMN role TEXT DEFAULT 'student'")
+
+
 def init_db():
     conn = get_connection()
-    conn.execute(
-        """
+    conn.execute("""
         CREATE TABLE IF NOT EXISTS users (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             name TEXT NOT NULL,
             email TEXT NOT NULL UNIQUE,
-            password_hash TEXT NOT NULL
+            password_hash TEXT NOT NULL,
+            role TEXT DEFAULT 'student'
         )
-        """
-    )
-    conn.execute(
-        """
+        """)
+    _ensure_users_role_column(conn)
+    conn.execute("""
         CREATE TABLE IF NOT EXISTS books (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             title TEXT NOT NULL,
@@ -59,11 +66,9 @@ def init_db():
             meeting_point TEXT,
             FOREIGN KEY (seller_id) REFERENCES users(id)
         )
-        """
-    )
+        """)
     _ensure_books_meeting_point_column(conn)
-    conn.execute(
-        """
+    conn.execute("""
         CREATE TABLE IF NOT EXISTS reservations (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             book_id INTEGER NOT NULL,
@@ -74,13 +79,89 @@ def init_db():
             FOREIGN KEY (book_id) REFERENCES books(id),
             FOREIGN KEY (buyer_id) REFERENCES users(id)
         )
-        """
-    )
+        """)
     conn.commit()
     conn.close()
 
 
+def is_user_moderator(user_id):
+    if not user_id:
+        return False
+    conn = get_connection()
+    _ensure_users_role_column(conn)
+    row = conn.execute(
+        "SELECT role FROM users WHERE id = ?",
+        (user_id,),
+    ).fetchone()
+    conn.close()
+    return bool(row and row["role"] == "moderator")
+
+
+def delete_book_by_moderator(book_id):
+    conn = get_connection()
+    existing = conn.execute(
+        "SELECT id FROM books WHERE id = ?",
+        (book_id,),
+    ).fetchone()
+    if existing is None:
+        conn.close()
+        return False
+
+    conn.execute("DELETE FROM reservations WHERE book_id = ?", (book_id,))
+    conn.execute("DELETE FROM books WHERE id = ?", (book_id,))
+    conn.commit()
+    conn.close()
+    return True
+
+
+def _parse_timestamp(value):
+    if isinstance(value, datetime):
+        dt = value
+    else:
+        dt = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc)
+
+
+def expire_stale_reservations(now=None):
+    current_time = now or datetime.now(timezone.utc)
+    if current_time.tzinfo is None:
+        current_time = current_time.replace(tzinfo=timezone.utc)
+
+    cutoff = current_time - timedelta(hours=48)
+    conn = get_connection()
+    active_rows = conn.execute("""
+        SELECT r.id AS reservation_id, r.book_id, r.created_at, b.status
+        FROM reservations r
+        JOIN books b ON r.book_id = b.id
+        WHERE r.status = 'active'
+        """).fetchall()
+
+    expired_count = 0
+    for row in active_rows:
+        if row["status"] == "sold":
+            continue
+        created_at = _parse_timestamp(row["created_at"])
+        if created_at <= cutoff:
+            conn.execute(
+                "UPDATE reservations SET status = 'expired' WHERE id = ?",
+                (row["reservation_id"],),
+            )
+            conn.execute(
+                "UPDATE books SET status = 'available' "
+                "WHERE id = ? AND status = 'reserved'",
+                (row["book_id"],),
+            )
+            expired_count += 1
+
+    conn.commit()
+    conn.close()
+    return expired_count
+
+
 def search_books_by_course_code(course_code):
+    expire_stale_reservations()
     normalized_code = (course_code or "").strip().upper()
     if not normalized_code:
         return []
@@ -97,6 +178,7 @@ def search_books_by_course_code(course_code):
     rows = conn.execute(sql, (normalized_code,)).fetchall()
     conn.close()
     return [dict(row) for row in rows]
+
 
 def search_books_by_title(title):
     normalized_title = (title or "").strip()
@@ -150,3 +232,22 @@ def set_book_meeting_point(book_id, meeting_point):
     ).fetchone()
     conn.close()
     return dict(updated)
+
+
+def filter_books_by_condition(condition):
+    normalized_condition = (condition or "").strip().lower()
+    if not normalized_condition:
+        return []
+
+    conn = get_connection()
+    sql = """
+        SELECT id, title, course_code, condition, price,
+               image_url, seller_id, status
+        FROM books
+        WHERE LOWER(TRIM(condition)) = ?
+          AND (status = 'available' OR status IS NULL)
+        ORDER BY id DESC
+    """
+    rows = conn.execute(sql, (normalized_condition,)).fetchall()
+    conn.close()
+    return [dict(row) for row in rows]

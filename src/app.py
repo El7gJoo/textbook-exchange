@@ -12,13 +12,16 @@ from flask import (
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from src.db import (
+    delete_book_by_moderator,
+    expire_stale_reservations,
     get_campus_meeting_points,
     get_connection,
     init_db,
+    is_user_moderator,
     search_books_by_course_code,
-    set_book_meeting_point,
+    filter_books_by_condition,
     search_books_by_title,
-
+    set_book_meeting_point,
 )
 
 
@@ -45,6 +48,7 @@ def create_app():
 
     @app.route("/")
     def index():
+        expire_stale_reservations()
         return render_template(
             "index.html",
             user_name=session.get("user_name"),
@@ -80,13 +84,14 @@ def create_app():
                 return render_template("register.html", error=err), 400
 
             user = conn.execute(
-                "SELECT id, name, email FROM users WHERE email = ?", (email,)
+                "SELECT id, name, email, role FROM users WHERE email = ?", (email,)
             ).fetchone()
             conn.close()
 
             session["user_id"] = user["id"]
             session["user_name"] = user["name"]
             session["user_email"] = user["email"]
+            session["user_role"] = user["role"] or "student"
             return redirect(url_for("index"))
 
         return render_template("register.html", error=None)
@@ -99,21 +104,20 @@ def create_app():
 
             conn = get_connection()
             user = conn.execute(
-                "SELECT id, name, email, password_hash FROM users "
+                "SELECT id, name, email, password_hash, role FROM users "
                 "WHERE email = ?",
                 (email,),
             ).fetchone()
             conn.close()
 
-            if not user or not check_password_hash(
-                user["password_hash"], password
-            ):
+            if not user or not check_password_hash(user["password_hash"], password):
                 error_msg = "Invalid email or password."
                 return render_template("login.html", error=error_msg), 401
 
             session["user_id"] = user["id"]
             session["user_name"] = user["name"]
             session["user_email"] = user["email"]
+            session["user_role"] = user["role"] or "student"
             return redirect(url_for("index"))
 
         return render_template("login.html", error=None)
@@ -170,6 +174,7 @@ def create_app():
 
     @app.route("/search")
     def search():
+        expire_stale_reservations()
         course_code = request.args.get("course_code", "").strip()
         books = search_books_by_course_code(course_code) if course_code else []
 
@@ -191,6 +196,7 @@ def create_app():
 
     @app.route("/books/<int:book_id>")
     def book_details(book_id):
+        expire_stale_reservations()
         conn = get_connection()
         book = _fetch_book_with_seller(conn, book_id)
         conn.close()
@@ -202,6 +208,7 @@ def create_app():
             "book_detail.html",
             book=book,
             meeting_points=get_campus_meeting_points(),
+            is_moderator=is_user_moderator(session.get("user_id")),
         )
 
     @app.route("/books/<int:book_id>/meeting-point", methods=["POST"])
@@ -213,9 +220,7 @@ def create_app():
         else:
             meeting_point = request.form.get("meeting_point", "")
             wants_json = (
-                request.accept_mimetypes.best_match(
-                    ["application/json", "text/html"]
-                )
+                request.accept_mimetypes.best_match(["application/json", "text/html"])
                 == "application/json"
             )
 
@@ -251,7 +256,8 @@ def create_app():
                 ),
                 200,
             )
-                @app.route("/search/title")
+
+    @app.route("/search/title")
     def search_by_title():
         title = request.args.get("title", "").strip()
         books = search_books_by_title(title) if title else []
@@ -271,9 +277,25 @@ def create_app():
             search_title=title,
         )
 
-    return app
+    @app.route("/filter/condition")
+    def filter_by_condition():
+        condition = request.args.get("condition", "").strip()
+        books = filter_books_by_condition(condition) if condition else []
 
-        return redirect(url_for("book_details", book_id=book_id))
+        wants_json = (
+            request.args.get("format") == "json"
+            or request.accept_mimetypes.best == "application/json"
+        )
+        if wants_json:
+            return jsonify({"condition": condition, "books": books})
+
+        return render_template(
+            "index.html",
+            user_name=session.get("user_name"),
+            user_email=session.get("user_email"),
+            books=books,
+            filter_condition=condition,
+        )
 
     @app.route("/books/<int:book_id>/reserve", methods=["POST"])
     def reserve_book(book_id):
@@ -282,6 +304,7 @@ def create_app():
             err = "Please log in to reserve a book."
             return render_template("login.html", error=err), 401
 
+        expire_stale_reservations()
         conn = get_connection()
         book = _fetch_book_with_seller(conn, book_id)
 
@@ -303,8 +326,7 @@ def create_app():
             )
 
         active_res = conn.execute(
-            "SELECT id FROM reservations "
-            "WHERE book_id = ? AND status = 'active'",
+            "SELECT id FROM reservations " "WHERE book_id = ? AND status = 'active'",
             (book_id,),
         ).fetchone()
 
@@ -358,12 +380,16 @@ def create_app():
     @app.route("/my-reserved-books", methods=["GET"])
     def my_reserved_books():
         if not session.get("user_id"):
-            return render_template(
-                "my_reserved_books.html",
-                reservations=[],
-                error="Login required.",
-            ), 401
+            return (
+                render_template(
+                    "my_reserved_books.html",
+                    reservations=[],
+                    error="Login required.",
+                ),
+                401,
+            )
 
+        expire_stale_reservations()
         conn = get_connection()
         rows = conn.execute(
             """
@@ -425,9 +451,57 @@ def create_app():
             "UPDATE books SET status = 'sold' WHERE id = ?",
             (book_id,),
         )
+        conn.execute(
+            "UPDATE reservations SET status = 'completed' "
+            "WHERE book_id = ? AND status = 'active'",
+            (book_id,),
+        )
         conn.commit()
         conn.close()
         return redirect(url_for("book_details", book_id=book_id))
+
+    @app.route("/books/<int:book_id>/delete", methods=["POST"])
+    def delete_book_listing(book_id):
+        wants_json = (
+            request.args.get("format") == "json"
+            or request.accept_mimetypes.best == "application/json"
+        )
+        user_id = session.get("user_id")
+        if not user_id:
+            if wants_json:
+                return jsonify({"error": "Authentication required."}), 401
+            return render_template("login.html", error="Please log in first."), 401
+
+        conn = get_connection()
+        book = _fetch_book_with_seller(conn, book_id)
+        conn.close()
+
+        if not is_user_moderator(user_id):
+            err = "Only a moderator can delete listings."
+            if wants_json:
+                return jsonify({"error": err}), 403
+            if book is None:
+                return render_template("book_detail.html", book=None, error=err), 403
+            return (
+                render_template(
+                    "book_detail.html",
+                    book=book,
+                    meeting_points=get_campus_meeting_points(),
+                    is_moderator=False,
+                    error=err,
+                ),
+                403,
+            )
+
+        if book is None:
+            if wants_json:
+                return jsonify({"error": "Book not found."}), 404
+            return render_template("book_detail.html", book=None), 404
+
+        delete_book_by_moderator(book_id)
+        if wants_json:
+            return jsonify({"deleted": True, "book_id": book_id}), 200
+        return redirect(url_for("index"))
 
     return app
 

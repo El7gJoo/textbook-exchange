@@ -15,7 +15,11 @@ def client(tmp_path, monkeypatch):
 def test_register_success(client):
     response = client.post(
         "/register",
-        data={"name": "Youssef Ayman", "email": "youssef@ecu.edu.eg", "password": "secret123"},
+        data={
+            "name": "Youssef Ayman",
+            "email": "youssef@ecu.edu.eg",
+            "password": "secret123",
+        },
         follow_redirects=True,
     )
     assert response.status_code == 200
@@ -25,11 +29,19 @@ def test_register_success(client):
 def test_register_duplicate_email(client):
     client.post(
         "/register",
-        data={"name": "Youssef", "email": "youssef@ecu.edu.eg", "password": "secret123"},
+        data={
+            "name": "Youssef",
+            "email": "youssef@ecu.edu.eg",
+            "password": "secret123",
+        },
     )
     response = client.post(
         "/register",
-        data={"name": "Youssef 2", "email": "youssef@ecu.edu.eg", "password": "secret123"},
+        data={
+            "name": "Youssef 2",
+            "email": "youssef@ecu.edu.eg",
+            "password": "secret123",
+        },
     )
     assert response.status_code == 400
     assert b"Email already registered." in response.data
@@ -47,7 +59,11 @@ def test_register_short_password(client):
 def test_login_and_logout_success(client):
     client.post(
         "/register",
-        data={"name": "Youssef", "email": "youssef@ecu.edu.eg", "password": "secret123"},
+        data={
+            "name": "Youssef",
+            "email": "youssef@ecu.edu.eg",
+            "password": "secret123",
+        },
     )
     client.get("/logout")
 

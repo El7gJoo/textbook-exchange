@@ -17,7 +17,12 @@ def step_clean_db(context):
     context.client = app.test_client()
 
 
-@given('a student account exists with name "{name}", email "{email}", and password "{password}"')
+@given(
+    (
+        'a student account exists with name "{name}", '
+        'email "{email}", and password "{password}"'
+    )
+)
 def step_account_exists(context, name, email, password):
     context.client.post(
         "/register",
@@ -26,7 +31,12 @@ def step_account_exists(context, name, email, password):
     context.client.get("/logout")
 
 
-@when('the student registers with name "{name}", email "{email}", and password "{password}"')
+@when(
+    (
+        'the student registers with name "{name}", '
+        'email "{email}", and password "{password}"'
+    )
+)
 def step_register_student(context, name, email, password):
     context.response = context.client.post(
         "/register",

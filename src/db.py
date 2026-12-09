@@ -1,6 +1,6 @@
-from datetime import datetime, timedelta, timezone
-import os
+﻿import os
 import sqlite3
+from datetime import datetime, timedelta, timezone
 
 
 def get_db_path():
@@ -33,6 +33,14 @@ def _ensure_books_meeting_point_column(conn):
         conn.execute("ALTER TABLE books ADD COLUMN meeting_point TEXT")
 
 
+def _ensure_users_role_column(conn):
+    columns = {
+        row["name"] for row in conn.execute("PRAGMA table_info(users)").fetchall()
+    }
+    if "role" not in columns:
+        conn.execute("ALTER TABLE users ADD COLUMN role TEXT DEFAULT 'student'")
+
+
 def init_db():
     conn = get_connection()
     conn.execute("""
@@ -40,9 +48,11 @@ def init_db():
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             name TEXT NOT NULL,
             email TEXT NOT NULL UNIQUE,
-            password_hash TEXT NOT NULL
+            password_hash TEXT NOT NULL,
+            role TEXT DEFAULT 'student'
         )
         """)
+    _ensure_users_role_column(conn)
     conn.execute("""
         CREATE TABLE IF NOT EXISTS books (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -72,6 +82,36 @@ def init_db():
         """)
     conn.commit()
     conn.close()
+
+
+def is_user_moderator(user_id):
+    if not user_id:
+        return False
+    conn = get_connection()
+    _ensure_users_role_column(conn)
+    row = conn.execute(
+        "SELECT role FROM users WHERE id = ?",
+        (user_id,),
+    ).fetchone()
+    conn.close()
+    return bool(row and row["role"] == "moderator")
+
+
+def delete_book_by_moderator(book_id):
+    conn = get_connection()
+    existing = conn.execute(
+        "SELECT id FROM books WHERE id = ?",
+        (book_id,),
+    ).fetchone()
+    if existing is None:
+        conn.close()
+        return False
+
+    conn.execute("DELETE FROM reservations WHERE book_id = ?", (book_id,))
+    conn.execute("DELETE FROM books WHERE id = ?", (book_id,))
+    conn.commit()
+    conn.close()
+    return True
 
 
 def _parse_timestamp(value):

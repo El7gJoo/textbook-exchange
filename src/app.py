@@ -53,10 +53,55 @@ def create_app():
     @app.route("/")
     def index():
         expire_stale_reservations()
+        q = request.args.get("q", "").strip()
+        course_code = request.args.get("course_code", "").strip()
+        condition = request.args.get("condition", "").strip()
+        min_price = request.args.get("min_price", "").strip()
+        max_price = request.args.get("max_price", "").strip()
+
+        sql = """
+            SELECT b.id, b.title, b.course_code, b.condition, b.price,
+                   b.image_url, b.seller_id, b.status, u.name AS seller_name
+            FROM books b
+            LEFT JOIN users u ON b.seller_id = u.id
+            WHERE 1=1
+        """
+        params = []
+
+        if q:
+            sql += " AND LOWER(b.title) LIKE ?"
+            params.append(f"%{q.lower()}%")
+        if course_code:
+            sql += " AND UPPER(TRIM(b.course_code)) LIKE ?"
+            params.append(f"%{course_code.upper()}%")
+        if condition:
+            sql += " AND LOWER(TRIM(b.condition)) = ?"
+            params.append(condition.lower())
+        if min_price:
+            try:
+                sql += " AND b.price >= ?"
+                params.append(float(min_price))
+            except ValueError:
+                pass
+        if max_price:
+            try:
+                sql += " AND b.price <= ?"
+                params.append(float(max_price))
+            except ValueError:
+                pass
+
+        sql += " ORDER BY b.id DESC"
+
+        conn = get_connection()
+        rows = conn.execute(sql, tuple(params)).fetchall()
+        conn.close()
+        books = [dict(row) for row in rows]
+
         return render_template(
             "index.html",
             user_name=session.get("user_name"),
             user_email=session.get("user_email"),
+            books=books,
         )
 
     @app.route("/register", methods=["GET", "POST"])

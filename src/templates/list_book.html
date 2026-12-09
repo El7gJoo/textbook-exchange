@@ -1,17 +1,103 @@
 <!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><title>List a Book</title></head>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <script defer src="{{ url_for('static', filename='motion.js') }}"></script>
+  <title>List a Book ? YOUR BOOK</title>
+</head>
 <body>
-  <h2>List a Used Textbook</h2>
-  {% if error %}<p style="color:red;">{{ error }}</p>{% endif %}
-  <form method="post" action="/books/new">
-    <label>Title: <input type="text" name="title" required></label><br><br>
-    <label>Course Code: <input type="text" name="course_code" required></label><br><br>
-    <label>Condition: <input type="text" name="condition" required></label><br><br>
-    <label>Price (EGP): <input type="number" step="0.01" name="price" required></label><br><br>
-    <label>Photo URL: <input type="url" name="image_url"></label><br><br>
-    <button type="submit">Publish Book</button>
-  </form>
-  <p><a href="/">Back to Home</a></p>
+  <div class="page-veil"></div>
+  <div class="aurora-bg">
+    <div class="aurora-orb orb-1"></div>
+    <div class="aurora-orb orb-2"></div>
+    <div class="aurora-orb orb-3"></div>
+  </div>
+  <div class="grid-overlay"></div>
+
+  <nav class="navbar">
+    <div class="nav-container">
+      <a href="/" class="brand">
+        <span class="brand-badge"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg></span>
+        <span>YOUR <span style="color:#38bdf8;">BOOK</span></span>
+      </a>
+      <div class="nav-links">
+        <a href="/">Browse Books</a>
+        <a href="/books/new" class="nav-btn-primary">+ Sell a Book</a>
+        <a href="/my-reserved-books">My Reservations</a>
+        {% if session.get('user_email') %}
+          <span class="user-pill"><span class="live-dot"></span>{% if session.get('user_role') == 'moderator' %}<strong style='color:#38bdf8;'>[ADMIN]</strong> {% endif %}Welcome, {{ session.get('user_name') }} ({{ session.get('user_email') }})!</span>
+          <a href="/logout">Logout</a>
+        {% else %}
+          <a href="/login">Login</a>
+          <a href="/register">Register</a>
+        {% endif %}
+      </div>
+    </div>
+  </nav>
+
+  <main class="container">
+    <div class="creator-split">
+      <div class="form-card reveal">
+        <div class="hero-kicker"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg> Studio Listing Creator</div>
+        <h2>List a Used Textbook</h2>
+        <p class="form-sub">Watch your 3D listing card update live on the right as you type.</p>
+        {% if error %}<div class="alert alert-error" role="alert">{{ error }}</div>{% endif %}
+        <form method="post" action="/books/new">
+          <div class="form-group">
+            <label for="title">Title</label>
+            <input type="text" id="title" name="title" placeholder="e.g. Clean Code: Agile Software Craftsmanship" required>
+          </div>
+          <div class="form-group">
+            <label for="course_code">Course Code</label>
+            <input type="text" id="course_code" name="course_code" placeholder="e.g. SET312" required>
+          </div>
+          <div class="form-group">
+            <label for="condition">Condition</label>
+            <input type="text" id="condition" name="condition" list="condition-options" placeholder="New, Like New, Good, or Fair" required>
+            <datalist id="condition-options">
+              <option value="New">
+              <option value="Like New">
+              <option value="Good">
+              <option value="Fair">
+            </datalist>
+          </div>
+          <div class="form-group">
+            <label for="price">Price (EGP)</label>
+            <input type="number" step="0.01" id="price" name="price" placeholder="250" required>
+          </div>
+          <div class="form-group">
+            <label for="image_url">Photo URL</label>
+            <input type="url" id="image_url" name="image_url" placeholder="https://example.com/book-cover.jpg">
+          </div>
+          <div style="display:flex; gap:0.75rem; margin-top:1.25rem;">
+            <button type="submit" class="btn btn-primary" style="flex:1; padding:0.85rem;">Publish Book</button>
+            <a href="/" class="btn btn-secondary">Back to Home</a>
+          </div>
+        </form>
+      </div>
+
+      <div class="reveal" style="position:sticky; top:95px;">
+        <div class="hero-kicker">Live 3D Card Preview</div>
+        <article class="book-card" style="max-width:340px;">
+          <div class="book-cover-wrap">
+            <img id="preview-img" src="" alt="Preview" style="display:none;">
+            <div id="preview-ph" class="book-placeholder">LIVE PREVIEW<br>Paste a Photo URL to preview cover</div>
+            <span class="status-badge status-available">available</span>
+          </div>
+          <div class="book-body">
+            <span class="course-tag" id="preview-code">CS101</span>
+            <h3 class="book-title"><a href="javascript:void(0)" id="preview-title">Your Textbook Title Appears Here</a></h3>
+            <p class="book-meta">Condition: <strong style="color:#e2e8f0;" id="preview-cond">Like New</strong></p>
+            <div class="book-footer">
+              <span class="book-price" id="preview-price">250 EGP</span>
+              <span class="btn btn-primary">View Details</span>
+            </div>
+          </div>
+        </article>
+      </div>
+    </div>
+  </main>
 </body>
 </html>

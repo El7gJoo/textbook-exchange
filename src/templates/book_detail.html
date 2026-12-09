@@ -1,95 +1,191 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
+  <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <script defer src="{{ url_for('static', filename='motion.js') }}"></script>
   <title>{% if book %}{{ book.title }} - Book Details{% else %}Book Not Found{% endif %}</title>
 </head>
 <body>
-  <a href="{{ url_for('index') }}">Back to Home</a>
+  <div class="page-veil"></div>
+  <div class="aurora-bg">
+    <div class="aurora-orb orb-1"></div>
+    <div class="aurora-orb orb-2"></div>
+    <div class="aurora-orb orb-3"></div>
+  </div>
+  <div class="grid-overlay"></div>
 
-  {% if error %}
-    <p role="alert"><strong>Error:</strong> {{ error }}</p>
-  {% endif %}
+  <nav class="navbar">
+    <div class="nav-container">
+      <a href="/" class="brand">
+        <span class="brand-badge"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg></span>
+        <span>YOUR <span style="color:#38bdf8;">BOOK</span></span>
+      </a>
+      <div class="nav-links">
+        <a href="/">Browse Books</a>
+        <a href="/books/new" class="nav-btn-primary">+ Sell a Book</a>
+        <a href="/my-reserved-books">My Reservations</a>
+        {% if session.get('user_email') or user_email %}
+          <span class="user-pill">
+            <span class="live-dot"></span>
+            {% if session.get('user_role') == 'moderator' %}<strong style='color:#38bdf8;'>[ADMIN]</strong> {% endif %}Welcome, {{ session.get('user_name') or user_name }} ({{ session.get('user_email') or user_email }})!
+          </span>
+          <a href="/logout">Logout</a>
+        {% else %}
+          <a href="/login">Login</a>
+          <a href="/register">Register</a>
+        {% endif %}
+      </div>
+    </div>
+  </nav>
 
-  {% if message %}
-    <p role="status"><strong>Success:</strong> {{ message }}</p>
-  {% endif %}
+  <main class="container">
+    <div class="reveal" style="margin-bottom:1rem;">
+      <a href="{{ url_for('index') }}" class="btn btn-secondary">Back to Home</a>
+    </div>
 
-  {% if not book %}
-    <h1>Book Not Found</h1>
-    <p>The requested book could not be found.</p>
-  {% else %}
-    <h1>{{ book.title }}</h1>
+    {% if error %}
+      <div class="alert alert-error" role="alert"><strong>Error:</strong> {{ error }}</div>
+    {% endif %}
 
-    {% if book.image_url %}
-      <img src="{{ book.image_url }}" alt="{{ book.title }}" width="240">
+    {% if message %}
+      <div class="alert alert-success" role="status"><strong>Success:</strong> {{ message }}</div>
+    {% endif %}
+
+    {% if not book %}
+      <div class="glass-card reveal" style="text-align:center; padding:3rem;">
+        <h1>Book Not Found</h1>
+        <p style="color:var(--muted); margin-top:0.5rem;">The requested book could not be found.</p>
+      </div>
     {% else %}
-      <p>No photo available.</p>
-    {% endif %}
+      <section class="detail-card reveal">
+        <div>
+          {% if book.image_url %}
+            <img src="{{ book.image_url }}" alt="{{ book.title }}" class="detail-cover">
+          {% else %}
+            <div class="book-cover-wrap" style="border-radius:16px; height:340px;">
+              <div class="book-placeholder">{{ book.course_code }}<br>No photo available.</div>
+            </div>
+          {% endif %}
+        </div>
 
-    <p><strong>Course Code:</strong> {{ book.course_code }}</p>
-    <p><strong>Condition:</strong> {{ book.condition }}</p>
-    <p><strong>Price:</strong> {{ book.price }} EGP</p>
-    <p><strong>Seller:</strong> {{ book.seller_name or "Unknown Seller" }}</p>
-    <p>
-      <strong>Availability:</strong>
-      {% if book.status == "sold" %}
-        Sold
-      {% elif book.status == "reserved" %}
-        Reserved
-      {% else %}
-        Available
-      {% endif %}
-    </p>
+        <div>
+          <span class="course-tag">{{ book.course_code }}</span>
+          <h1 style="font-family:'Plus Jakarta Sans',sans-serif; font-size:1.95rem; line-height:1.25; margin-bottom:0.5rem;">{{ book.title }}</h1>
+          <div class="book-price" style="font-size:1.65rem; margin-bottom:0.75rem;">{{ book.price }} EGP</div>
 
-    {% if book.status != "sold" %}
-      <form method="POST" action="{{ url_for('mark_book_as_sold', book_id=book.id) }}">
-        <button type="submit">Mark as Sold</button>
-      </form>
-    {% endif %}
+          <div class="stepper">
+            <div class="step active">1. Listed</div>
+            <div class="step {% if book.status in ['reserved', 'sold'] %}active{% endif %}">2. Reserved</div>
+            <div class="step {% if book.meeting_point %}active{% endif %}">3. Meetup Set</div>
+            <div class="step {% if book.status == 'sold' %}active{% endif %}">4. Sold</div>
+          </div>
 
-    {% if book.status != "reserved" and book.status != "sold" %}
-      <form method="POST" action="{{ url_for('reserve_book', book_id=book.id) }}">
-        <button type="submit">Reserve Book</button>
-      </form>
-    {% elif book.status == "reserved" %}
-      <p>This book is currently reserved.</p>
-      {% if active_reservation and session.get("user_id") == active_reservation.buyer_id %}
-        <form method="POST" action="{{ url_for('cancel_book_reservation', reservation_id=active_reservation.id) }}">
-          <button type="submit">Cancel Reservation</button>
+          <div class="info-list">
+            <div class="info-chip"><span>Course Code</span><strong>{{ book.course_code }}</strong></div>
+            <div class="info-chip"><span>Condition</span><strong>{{ book.condition }}</strong></div>
+            <div class="info-chip"><span>Seller</span><strong>{{ book.seller_name or "Unknown Seller" }}</strong></div>
+            <div class="info-chip">
+              <span>Availability</span>
+              <strong>
+                {% if book.status == "sold" %}Sold
+                {% elif book.status == "reserved" %}Reserved
+                {% else %}Available{% endif %}
+              </strong>
+            </div>
+          </div>
+
+          <div class="action-row">
+            {% if book.status != "reserved" and book.status != "sold" %}
+              <form method="POST" action="{{ url_for('reserve_book', book_id=book.id) }}">
+                <button type="submit" class="btn btn-primary">Reserve Book</button>
+              </form>
+            {% elif book.status == "reserved" %}
+              <span class="status-badge status-reserved" style="position:static; padding:0.55rem 1rem;">This book is currently reserved.</span>
+              {% if active_reservation and session.get("user_id") == active_reservation.buyer_id %}
+                <form method="POST" action="{{ url_for('cancel_book_reservation', reservation_id=active_reservation.id) }}">
+                  <button type="submit" class="btn btn-warning">Cancel Reservation</button>
+                </form>
+              {% endif %}
+            {% endif %}
+
+            {% if book.status != "sold" %}
+              <form method="POST" action="{{ url_for('mark_book_as_sold', book_id=book.id) }}">
+                <button type="submit" class="btn btn-success">Mark as Sold</button>
+              </form>
+            {% endif %}
+
+            {% if is_moderator %}
+              <form method="POST" action="{{ url_for('delete_book_listing', book_id=book.id) }}">
+                <button type="submit" class="btn btn-danger">Delete Listing</button>
+              </form>
+            {% endif %}
+          </div>
+
+          {% if is_moderator %}
+            <div style="margin-top:1.4rem; padding:1.15rem; border-radius:16px; background:rgba(56,189,248,0.08); border:1px solid rgba(56,189,248,0.38);">
+              <div style="font-size:0.78rem; font-weight:800; letter-spacing:0.06em; color:#38bdf8; text-transform:uppercase; margin-bottom:0.65rem;">
+                Admin Inventory Control ? Switch Book Status
+              </div>
+              <form method="POST" action="{{ url_for('admin_change_book_status', book_id=book.id) }}" style="display:flex; flex-wrap:wrap; gap:0.6rem;">
+                <button type="submit" name="status" value="available" class="btn btn-success" style="padding:0.5rem 0.95rem;">Set Available (Restock)</button>
+                <button type="submit" name="status" value="reserved" class="btn btn-warning" style="padding:0.5rem 0.95rem;">Set Reserved</button>
+                <button type="submit" name="status" value="sold" class="btn btn-secondary" style="padding:0.5rem 0.95rem;">Set Sold</button>
+              </form>
+            </div>
+          {% endif %}
+        </div>
+      </section>
+
+      <section class="meeting-box reveal" aria-label="Campus Meeting Point">
+        <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:1rem; margin-bottom:1rem;">
+          <div>
+            <h2 style="font-family:'Plus Jakarta Sans',sans-serif; font-size:1.3rem;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg> Campus Meeting Point</h2>
+            <p style="color:var(--muted); font-size:0.92rem; margin-top:0.2rem;">
+              <strong>Selected Meeting Point:</strong>
+              <span style="color:#38bdf8; font-weight:700;">{{ book.meeting_point or "Not selected yet" }}</span>
+            </p>
+          </div>
+        </div>
+
+        {% if meeting_point_error %}
+          <div class="alert alert-error" role="alert">{{ meeting_point_error }}</div>
+        {% endif %}
+
+        <div class="hub-grid">
+          {% set hub_meta = {
+            'Main Library': ('<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2"><path d="M3 22h18"/><path d="M6 18v-7"/><path d="M10 18v-7"/><path d="M14 18v-7"/><path d="M18 18v-7"/><polygon points="12 2 20 7 4 7"/></svg>', 'Quiet ground floor study lobby'),
+            'Student Cafeteria': ('<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2"><path d="M17 8h1a4 4 0 1 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/><line x1="6" y1="2" x2="6" y2="4"/><line x1="10" y1="2" x2="10" y2="4"/><line x1="14" y1="2" x2="14" y2="4"/></svg>', 'Central atrium tables'),
+            'Engineering Building Gate': ('<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>', 'Main entrance security desk'),
+            'Main Gate': ('<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>', 'Campus main plaza checkpoint')
+          } %}
+          {% for point in meeting_points or [] %}
+            {% set icon, desc = hub_meta.get(point, ('<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>', 'Verified campus pickup point')) %}
+            <button type="button" class="hub-card {% if book.meeting_point == point %}selected{% endif %}" data-point="{{ point }}">
+              <span class="hub-icon">{{ icon | safe }}</span>
+              <span class="hub-name">{{ point }}</span>
+              <span class="hub-desc">{{ desc }}</span>
+            </button>
+          {% endfor %}
+        </div>
+
+        <form method="post" action="/books/{{ book.id }}/meeting-point" style="display:flex; flex-wrap:wrap; gap:0.85rem; align-items:end;">
+          <div style="flex:1; min-width:240px;">
+            <label for="meeting_point" style="display:block; font-size:0.82rem; color:var(--text-soft); margin-bottom:0.35rem;">Choose a meeting point:</label>
+            <select id="meeting_point" name="meeting_point">
+              <option value="">-- Select campus location --</option>
+              {% for point in meeting_points or [] %}
+                <option value="{{ point }}" {% if book.meeting_point == point %}selected{% endif %}>
+                  {{ point }}
+                </option>
+              {% endfor %}
+            </select>
+          </div>
+          <button type="submit" class="btn btn-primary">Save Meeting Point</button>
         </form>
-      {% endif %}
+      </section>
     {% endif %}
-
-    {% if is_moderator %}
-      <form method="POST" action="{{ url_for('delete_book_listing', book_id=book.id) }}">
-        <button type="submit">Delete Listing</button>
-      </form>
-    {% endif %}
-  {% endif %}
-
-  <section aria-label="Campus Meeting Point">
-    <h2>Campus Meeting Point</h2>
-    <p>
-      <strong>Selected Meeting Point:</strong>
-      {{ book.meeting_point or "Not selected yet" }}
-    </p>
-    {% if meeting_point_error %}
-      <p role="alert">{{ meeting_point_error }}</p>
-    {% endif %}
-    <form method="post" action="/books/{{ book.id }}/meeting-point">
-      <label for="meeting_point">Choose a meeting point:</label>
-      <select id="meeting_point" name="meeting_point">
-        <option value="">-- Select campus location --</option>
-        {% for point in meeting_points or [] %}
-          <option value="{{ point }}" {% if book.meeting_point == point %}selected{% endif %}>
-            {{ point }}
-          </option>
-        {% endfor %}
-      </select>
-      <button type="submit">Save Meeting Point</button>
-    </form>
-  </section>
+  </main>
 </body>
 </html>

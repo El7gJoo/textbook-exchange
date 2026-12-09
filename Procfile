@@ -1,0 +1,1 @@
+web: python -c "from src.db import init_db, get_connection; init_db(); c=get_connection(); n=c.execute('SELECT COUNT(*) FROM books').fetchone()[0]; c.close(); import seed_data; seed_data.seed() if n==0 else None" && gunicorn "src.app:create_app()"

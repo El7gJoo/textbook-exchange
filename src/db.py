@@ -114,6 +114,30 @@ def delete_book_by_moderator(book_id):
     return True
 
 
+def delete_book_by_seller(book_id, seller_id):
+    if not seller_id:
+        return "unauthorized"
+
+    conn = get_connection()
+    book = conn.execute(
+        "SELECT id, seller_id FROM books WHERE id = ?",
+        (book_id,),
+    ).fetchone()
+    if book is None:
+        conn.close()
+        return "not_found"
+
+    if book["seller_id"] != seller_id:
+        conn.close()
+        return "forbidden"
+
+    conn.execute("DELETE FROM reservations WHERE book_id = ?", (book_id,))
+    conn.execute("DELETE FROM books WHERE id = ?", (book_id,))
+    conn.commit()
+    conn.close()
+    return "deleted"
+
+
 def _parse_timestamp(value):
     if isinstance(value, datetime):
         dt = value
@@ -251,3 +275,98 @@ def filter_books_by_condition(condition):
     rows = conn.execute(sql, (normalized_condition,)).fetchall()
     conn.close()
     return [dict(row) for row in rows]
+
+
+def update_book_listing(
+    book_id,
+    seller_id,
+    title,
+    course_code,
+    condition,
+    price,
+    image_url=None,
+    meeting_point=None,
+):
+    cleaned_title = (title or "").strip()
+    cleaned_course = (course_code or "").strip().upper()
+    cleaned_condition = (condition or "").strip()
+
+    if not cleaned_title or not cleaned_course or not cleaned_condition:
+        raise ValueError("Title, course code, and condition are required.")
+
+    try:
+        numeric_price = float(price)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("Price must be a valid number.") from exc
+
+    if numeric_price <= 0:
+        raise ValueError("Price must be greater than 0.")
+
+    cleaned_meeting_point = None
+    if meeting_point is not None and str(meeting_point).strip() != "":
+        candidate_point = str(meeting_point).strip()
+        if candidate_point not in CAMPUS_MEETING_POINTS:
+            raise ValueError("Invalid campus meeting point.")
+        cleaned_meeting_point = candidate_point
+
+    conn = get_connection()
+    _ensure_books_meeting_point_column(conn)
+    existing = conn.execute(
+        "SELECT id, seller_id, image_url, meeting_point "
+        "FROM books WHERE id = ?",
+        (book_id,),
+    ).fetchone()
+
+    if existing is None:
+        conn.close()
+        raise LookupError("Book not found.")
+
+    if existing["seller_id"] != seller_id:
+        conn.close()
+        raise PermissionError("Only the seller can edit this listing.")
+
+    final_image_url = (
+        image_url.strip()
+        if isinstance(image_url, str)
+        else (existing["image_url"] or "")
+    )
+    final_meeting_point = (
+        cleaned_meeting_point
+        if cleaned_meeting_point is not None
+        else existing["meeting_point"]
+    )
+
+    conn.execute(
+        """
+        UPDATE books
+        SET title = ?,
+            course_code = ?,
+            condition = ?,
+            price = ?,
+            image_url = ?,
+            meeting_point = ?
+        WHERE id = ?
+        """,
+        (
+            cleaned_title,
+            cleaned_course,
+            cleaned_condition,
+            numeric_price,
+            final_image_url,
+            final_meeting_point,
+            book_id,
+        ),
+    )
+    conn.commit()
+
+    updated = conn.execute(
+        """
+        SELECT id, title, course_code, condition, price,
+               image_url, seller_id, status, meeting_point
+        FROM books
+        WHERE id = ?
+        """,
+        (book_id,),
+    ).fetchone()
+    conn.close()
+    return dict(updated)

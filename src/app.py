@@ -13,6 +13,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 from src.db import (
     delete_book_by_moderator,
+    delete_book_by_seller,
     expire_stale_reservations,
     get_campus_meeting_points,
     get_connection,
@@ -22,6 +23,7 @@ from src.db import (
     filter_books_by_condition,
     search_books_by_title,
     set_book_meeting_point,
+    update_book_listing,
 )
 
 
@@ -476,12 +478,23 @@ def create_app():
         book = _fetch_book_with_seller(conn, book_id)
         conn.close()
 
-        if not is_user_moderator(user_id):
-            err = "Only a moderator can delete listings."
+        if book is None:
+            if wants_json:
+                return jsonify({"error": "Book not found."}), 404
+            return render_template("book_detail.html", book=None), 404
+
+        is_mod = is_user_moderator(user_id)
+        if book["seller_id"] == user_id:
+            result = delete_book_by_seller(book_id, user_id)
+            if result == "deleted":
+                if wants_json:
+                    return jsonify({"deleted": True, "book_id": book_id}), 200
+                return redirect(url_for("index"))
+
+        if not is_mod:
+            err = "Only the seller or a moderator can delete listings."
             if wants_json:
                 return jsonify({"error": err}), 403
-            if book is None:
-                return render_template("book_detail.html", book=None, error=err), 403
             return (
                 render_template(
                     "book_detail.html",
@@ -493,15 +506,90 @@ def create_app():
                 403,
             )
 
-        if book is None:
-            if wants_json:
-                return jsonify({"error": "Book not found."}), 404
-            return render_template("book_detail.html", book=None), 404
-
         delete_book_by_moderator(book_id)
         if wants_json:
             return jsonify({"deleted": True, "book_id": book_id}), 200
         return redirect(url_for("index"))
+
+    @app.route("/books/<int:book_id>/edit", methods=["POST"])
+    def edit_book_listing(book_id):
+        payload = request.get_json(silent=True)
+        is_json_body = isinstance(payload, dict)
+        wants_json = (
+            is_json_body
+            or request.args.get("format") == "json"
+            or request.accept_mimetypes.best == "application/json"
+        )
+
+        user_id = session.get("user_id")
+        if not user_id:
+            err = "Please log in first."
+            if wants_json:
+                return jsonify({"error": err}), 401
+            return render_template("login.html", error=err), 401
+
+        conn = get_connection()
+        current_book = _fetch_book_with_seller(conn, book_id)
+        conn.close()
+
+        if current_book is None:
+            if wants_json:
+                return jsonify({"error": "Book not found."}), 404
+            return render_template("book_detail.html", book=None), 404
+
+        source = payload if is_json_body else request.form
+        title = source.get("title", current_book["title"])
+        course_code = source.get("course_code", current_book["course_code"])
+        condition = source.get("condition", current_book["condition"])
+        price = source.get("price", current_book["price"])
+        image_url = source.get("image_url", current_book["image_url"])
+        meeting_point = source.get("meeting_point", current_book["meeting_point"])
+
+        try:
+            updated_book = update_book_listing(
+                book_id=book_id,
+                seller_id=user_id,
+                title=title,
+                course_code=course_code,
+                condition=condition,
+                price=price,
+                image_url=image_url,
+                meeting_point=meeting_point,
+            )
+        except LookupError as exc:
+            if wants_json:
+                return jsonify({"error": str(exc)}), 404
+            return render_template("book_detail.html", book=None), 404
+        except PermissionError as exc:
+            if wants_json:
+                return jsonify({"error": str(exc)}), 403
+            return (
+                render_template(
+                    "book_detail.html",
+                    book=current_book,
+                    meeting_points=get_campus_meeting_points(),
+                    is_moderator=is_user_moderator(user_id),
+                    error=str(exc),
+                ),
+                403,
+            )
+        except ValueError as exc:
+            if wants_json:
+                return jsonify({"error": str(exc)}), 400
+            return (
+                render_template(
+                    "book_detail.html",
+                    book=current_book,
+                    meeting_points=get_campus_meeting_points(),
+                    is_moderator=is_user_moderator(user_id),
+                    error=str(exc),
+                ),
+                400,
+            )
+
+        if wants_json:
+            return jsonify({"book": updated_book}), 200
+        return redirect(url_for("book_details", book_id=book_id))
 
     return app
 

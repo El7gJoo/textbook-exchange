@@ -18,6 +18,8 @@ from src.db import (
     init_db,
     search_books_by_course_code,
     set_book_meeting_point,
+    search_books_by_title,
+
 )
 
 
@@ -253,6 +255,27 @@ def create_app():
                 ),
                 200,
             )
+                @app.route("/search/title")
+    def search_by_title():
+        title = request.args.get("title", "").strip()
+        books = search_books_by_title(title) if title else []
+
+        wants_json = (
+            request.args.get("format") == "json"
+            or request.accept_mimetypes.best == "application/json"
+        )
+        if wants_json:
+            return jsonify({"title": title, "books": books})
+
+        return render_template(
+            "index.html",
+            user_name=session.get("user_name"),
+            user_email=session.get("user_email"),
+            books=books,
+            search_title=title,
+        )
+
+    return app
 
         return redirect(url_for("book_details", book_id=book_id))
 

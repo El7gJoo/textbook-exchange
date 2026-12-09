@@ -1,4 +1,4 @@
-import os
+﻿import os
 import sqlite3
 from flask import (
     Flask,
@@ -12,13 +12,15 @@ from flask import (
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from src.db import (
+    delete_book_by_moderator,
     expire_stale_reservations,
     get_campus_meeting_points,
     get_connection,
     init_db,
+    is_user_moderator,
     search_books_by_course_code,
-    set_book_meeting_point,
     search_books_by_title,
+    set_book_meeting_point,
 )
 
 
@@ -81,13 +83,14 @@ def create_app():
                 return render_template("register.html", error=err), 400
 
             user = conn.execute(
-                "SELECT id, name, email FROM users WHERE email = ?", (email,)
+                "SELECT id, name, email, role FROM users WHERE email = ?", (email,)
             ).fetchone()
             conn.close()
 
             session["user_id"] = user["id"]
             session["user_name"] = user["name"]
             session["user_email"] = user["email"]
+            session["user_role"] = user["role"] or "student"
             return redirect(url_for("index"))
 
         return render_template("register.html", error=None)
@@ -100,7 +103,8 @@ def create_app():
 
             conn = get_connection()
             user = conn.execute(
-                "SELECT id, name, email, password_hash FROM users " "WHERE email = ?",
+                "SELECT id, name, email, password_hash, role FROM users "
+                "WHERE email = ?",
                 (email,),
             ).fetchone()
             conn.close()
@@ -112,6 +116,7 @@ def create_app():
             session["user_id"] = user["id"]
             session["user_name"] = user["name"]
             session["user_email"] = user["email"]
+            session["user_role"] = user["role"] or "student"
             return redirect(url_for("index"))
 
         return render_template("login.html", error=None)
@@ -202,6 +207,7 @@ def create_app():
             "book_detail.html",
             book=book,
             meeting_points=get_campus_meeting_points(),
+            is_moderator=is_user_moderator(session.get("user_id")),
         )
 
     @app.route("/books/<int:book_id>/meeting-point", methods=["POST"])
@@ -432,6 +438,49 @@ def create_app():
         conn.commit()
         conn.close()
         return redirect(url_for("book_details", book_id=book_id))
+
+    @app.route("/books/<int:book_id>/delete", methods=["POST"])
+    def delete_book_listing(book_id):
+        wants_json = (
+            request.args.get("format") == "json"
+            or request.accept_mimetypes.best == "application/json"
+        )
+        user_id = session.get("user_id")
+        if not user_id:
+            if wants_json:
+                return jsonify({"error": "Authentication required."}), 401
+            return render_template("login.html", error="Please log in first."), 401
+
+        conn = get_connection()
+        book = _fetch_book_with_seller(conn, book_id)
+        conn.close()
+
+        if not is_user_moderator(user_id):
+            err = "Only a moderator can delete listings."
+            if wants_json:
+                return jsonify({"error": err}), 403
+            if book is None:
+                return render_template("book_detail.html", book=None, error=err), 403
+            return (
+                render_template(
+                    "book_detail.html",
+                    book=book,
+                    meeting_points=get_campus_meeting_points(),
+                    is_moderator=False,
+                    error=err,
+                ),
+                403,
+            )
+
+        if book is None:
+            if wants_json:
+                return jsonify({"error": "Book not found."}), 404
+            return render_template("book_detail.html", book=None), 404
+
+        delete_book_by_moderator(book_id)
+        if wants_json:
+            return jsonify({"deleted": True, "book_id": book_id}), 200
+        return redirect(url_for("index"))
 
     return app
 

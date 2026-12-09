@@ -56,6 +56,12 @@
     {% elif book.status == "reserved" %}
       <p>This book is currently reserved.</p>
     {% endif %}
+
+    {% if is_moderator %}
+      <form method="POST" action="{{ url_for('delete_book_listing', book_id=book.id) }}">
+        <button type="submit">Delete Listing</button>
+      </form>
+    {% endif %}
   {% endif %}
 
   <section aria-label="Campus Meeting Point">

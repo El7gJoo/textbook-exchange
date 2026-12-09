@@ -12,7 +12,6 @@ def get_connection():
     conn.row_factory = sqlite3.Row
     return conn
 
-
 CAMPUS_MEETING_POINTS = [
     "Main Library",
     "Student Cafeteria",
@@ -372,7 +371,6 @@ def update_book_listing(
     return dict(updated)
 
 
-
 def filter_books_by_price(min_price=None, max_price=None):
     if min_price is None and max_price is None:
         return []
@@ -428,6 +426,8 @@ def filter_books_by_price(min_price=None, max_price=None):
     rows = conn.execute(sql, tuple(params)).fetchall()
     conn.close()
     return [dict(row) for row in rows]
+
+
 def cancel_reservation(reservation_id, buyer_id):
     conn = get_connection()
     reservation = conn.execute(
@@ -471,4 +471,3 @@ def cancel_reservation(reservation_id, buyer_id):
     ).fetchone()
     conn.close()
     return dict(updated)
-

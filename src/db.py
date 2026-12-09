@@ -372,6 +372,7 @@ def update_book_listing(
     return dict(updated)
 
 
+
 def filter_books_by_price(min_price=None, max_price=None):
     if min_price is None and max_price is None:
         return []
@@ -427,3 +428,47 @@ def filter_books_by_price(min_price=None, max_price=None):
     rows = conn.execute(sql, tuple(params)).fetchall()
     conn.close()
     return [dict(row) for row in rows]
+def cancel_reservation(reservation_id, buyer_id):
+    conn = get_connection()
+    reservation = conn.execute(
+        """
+        SELECT id, book_id, buyer_id, status
+        FROM reservations
+        WHERE id = ?
+        """,
+        (reservation_id,),
+    ).fetchone()
+
+    if reservation is None:
+        conn.close()
+        raise LookupError("Reservation not found.")
+
+    if reservation["buyer_id"] != buyer_id:
+        conn.close()
+        raise PermissionError("You can only cancel your own reservation.")
+
+    if reservation["status"] != "active":
+        conn.close()
+        raise ValueError("Only active reservations can be cancelled.")
+
+    conn.execute(
+        "UPDATE reservations SET status = 'cancelled' WHERE id = ?",
+        (reservation_id,),
+    )
+    conn.execute(
+        "UPDATE books SET status = 'available' WHERE id = ?",
+        (reservation["book_id"],),
+    )
+    conn.commit()
+
+    updated = conn.execute(
+        """
+        SELECT id, book_id, buyer_id, meeting_point, status, created_at
+        FROM reservations
+        WHERE id = ?
+        """,
+        (reservation_id,),
+    ).fetchone()
+    conn.close()
+    return dict(updated)
+    

@@ -1,4 +1,4 @@
-import os
+﻿import os
 import sqlite3
 from flask import (
     Flask,
@@ -12,6 +12,7 @@ from flask import (
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from src.db import (
+    expire_stale_reservations,
     get_campus_meeting_points,
     get_connection,
     init_db,
@@ -43,6 +44,7 @@ def create_app():
 
     @app.route("/")
     def index():
+        expire_stale_reservations()
         return render_template(
             "index.html",
             user_name=session.get("user_name"),
@@ -168,6 +170,7 @@ def create_app():
 
     @app.route("/search")
     def search():
+        expire_stale_reservations()
         course_code = request.args.get("course_code", "").strip()
         books = search_books_by_course_code(course_code) if course_code else []
 
@@ -189,6 +192,7 @@ def create_app():
 
     @app.route("/books/<int:book_id>")
     def book_details(book_id):
+        expire_stale_reservations()
         conn = get_connection()
         book = _fetch_book_with_seller(conn, book_id)
         conn.close()
@@ -259,6 +263,7 @@ def create_app():
             err = "Please log in to reserve a book."
             return render_template("login.html", error=err), 401
 
+        expire_stale_reservations()
         conn = get_connection()
         book = _fetch_book_with_seller(conn, book_id)
 
@@ -341,6 +346,7 @@ def create_app():
                 error="Login required.",
             ), 401
 
+        expire_stale_reservations()
         conn = get_connection()
         rows = conn.execute(
             """
@@ -400,6 +406,11 @@ def create_app():
 
         conn.execute(
             "UPDATE books SET status = 'sold' WHERE id = ?",
+            (book_id,),
+        )
+        conn.execute(
+            "UPDATE reservations SET status = 'completed' "
+            "WHERE book_id = ? AND status = 'active'",
             (book_id,),
         )
         conn.commit()

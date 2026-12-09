@@ -1,3 +1,4 @@
+﻿from datetime import datetime, timedelta, timezone
 import os
 import sqlite3
 
@@ -80,7 +81,56 @@ def init_db():
     conn.close()
 
 
+def _parse_timestamp(value):
+    if isinstance(value, datetime):
+        dt = value
+    else:
+        dt = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc)
+
+
+def expire_stale_reservations(now=None):
+    current_time = now or datetime.now(timezone.utc)
+    if current_time.tzinfo is None:
+        current_time = current_time.replace(tzinfo=timezone.utc)
+
+    cutoff = current_time - timedelta(hours=48)
+    conn = get_connection()
+    active_rows = conn.execute(
+        """
+        SELECT r.id AS reservation_id, r.book_id, r.created_at, b.status
+        FROM reservations r
+        JOIN books b ON r.book_id = b.id
+        WHERE r.status = 'active'
+        """
+    ).fetchall()
+
+    expired_count = 0
+    for row in active_rows:
+        if row["status"] == "sold":
+            continue
+        created_at = _parse_timestamp(row["created_at"])
+        if created_at <= cutoff:
+            conn.execute(
+                "UPDATE reservations SET status = 'expired' WHERE id = ?",
+                (row["reservation_id"],),
+            )
+            conn.execute(
+                "UPDATE books SET status = 'available' "
+                "WHERE id = ? AND status = 'reserved'",
+                (row["book_id"],),
+            )
+            expired_count += 1
+
+    conn.commit()
+    conn.close()
+    return expired_count
+
+
 def search_books_by_course_code(course_code):
+    expire_stale_reservations()
     normalized_code = (course_code or "").strip().upper()
     if not normalized_code:
         return []

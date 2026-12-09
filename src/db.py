@@ -12,6 +12,7 @@ def get_connection():
     conn.row_factory = sqlite3.Row
     return conn
 
+
 CAMPUS_MEETING_POINTS = [
     "Main Library",
     "Student Cafeteria",

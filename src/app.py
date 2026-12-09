@@ -744,6 +744,39 @@ def create_app():
             return jsonify({"cancelled": True, "reservation": updated}), 200
         return redirect(url_for("book_details", book_id=updated["book_id"]))
 
+    @app.route("/books/<int:book_id>/admin-status", methods=["POST"])
+    def admin_change_book_status(book_id):
+        user_id = session.get("user_id")
+        if not user_id or not is_user_moderator(user_id):
+            return render_template("login.html", error="Admin access required."), 403
+
+        new_status = (request.form.get("status") or "").strip().lower()
+        if new_status not in ("available", "reserved", "sold"):
+            return redirect(url_for("book_details", book_id=book_id))
+
+        conn = get_connection()
+        book = _fetch_book_with_seller(conn, book_id)
+        if book is None:
+            conn.close()
+            return render_template("book_detail.html", book=None), 404
+
+        conn.execute("UPDATE books SET status = ? WHERE id = ?", (new_status, book_id))
+        if new_status == "available":
+            conn.execute(
+                "UPDATE reservations SET status = 'cancelled' "
+                "WHERE book_id = ? AND status = 'active'",
+                (book_id,),
+            )
+        elif new_status == "sold":
+            conn.execute(
+                "UPDATE reservations SET status = 'completed' "
+                "WHERE book_id = ? AND status = 'active'",
+                (book_id,),
+            )
+        conn.commit()
+        conn.close()
+        return redirect(url_for("book_details", book_id=book_id))
+
     return app
 
 

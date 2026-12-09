@@ -471,4 +471,4 @@ def cancel_reservation(reservation_id, buyer_id):
     ).fetchone()
     conn.close()
     return dict(updated)
-    
+

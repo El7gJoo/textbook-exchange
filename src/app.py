@@ -12,13 +12,13 @@ from flask import (
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from src.db import (
+    expire_stale_reservations,
     get_campus_meeting_points,
     get_connection,
     init_db,
     search_books_by_course_code,
     set_book_meeting_point,
     search_books_by_title,
-
 )
 
 
@@ -45,6 +45,7 @@ def create_app():
 
     @app.route("/")
     def index():
+        expire_stale_reservations()
         return render_template(
             "index.html",
             user_name=session.get("user_name"),
@@ -99,15 +100,12 @@ def create_app():
 
             conn = get_connection()
             user = conn.execute(
-                "SELECT id, name, email, password_hash FROM users "
-                "WHERE email = ?",
+                "SELECT id, name, email, password_hash FROM users " "WHERE email = ?",
                 (email,),
             ).fetchone()
             conn.close()
 
-            if not user or not check_password_hash(
-                user["password_hash"], password
-            ):
+            if not user or not check_password_hash(user["password_hash"], password):
                 error_msg = "Invalid email or password."
                 return render_template("login.html", error=error_msg), 401
 
@@ -170,6 +168,7 @@ def create_app():
 
     @app.route("/search")
     def search():
+        expire_stale_reservations()
         course_code = request.args.get("course_code", "").strip()
         books = search_books_by_course_code(course_code) if course_code else []
 
@@ -191,6 +190,7 @@ def create_app():
 
     @app.route("/books/<int:book_id>")
     def book_details(book_id):
+        expire_stale_reservations()
         conn = get_connection()
         book = _fetch_book_with_seller(conn, book_id)
         conn.close()
@@ -213,9 +213,7 @@ def create_app():
         else:
             meeting_point = request.form.get("meeting_point", "")
             wants_json = (
-                request.accept_mimetypes.best_match(
-                    ["application/json", "text/html"]
-                )
+                request.accept_mimetypes.best_match(["application/json", "text/html"])
                 == "application/json"
             )
 
@@ -251,7 +249,8 @@ def create_app():
                 ),
                 200,
             )
-                @app.route("/search/title")
+
+    @app.route("/search/title")
     def search_by_title():
         title = request.args.get("title", "").strip()
         books = search_books_by_title(title) if title else []
@@ -271,10 +270,6 @@ def create_app():
             search_title=title,
         )
 
-    return app
-
-        return redirect(url_for("book_details", book_id=book_id))
-
     @app.route("/books/<int:book_id>/reserve", methods=["POST"])
     def reserve_book(book_id):
         buyer_id = session.get("user_id")
@@ -282,6 +277,7 @@ def create_app():
             err = "Please log in to reserve a book."
             return render_template("login.html", error=err), 401
 
+        expire_stale_reservations()
         conn = get_connection()
         book = _fetch_book_with_seller(conn, book_id)
 
@@ -303,8 +299,7 @@ def create_app():
             )
 
         active_res = conn.execute(
-            "SELECT id FROM reservations "
-            "WHERE book_id = ? AND status = 'active'",
+            "SELECT id FROM reservations " "WHERE book_id = ? AND status = 'active'",
             (book_id,),
         ).fetchone()
 
@@ -358,12 +353,16 @@ def create_app():
     @app.route("/my-reserved-books", methods=["GET"])
     def my_reserved_books():
         if not session.get("user_id"):
-            return render_template(
-                "my_reserved_books.html",
-                reservations=[],
-                error="Login required.",
-            ), 401
+            return (
+                render_template(
+                    "my_reserved_books.html",
+                    reservations=[],
+                    error="Login required.",
+                ),
+                401,
+            )
 
+        expire_stale_reservations()
         conn = get_connection()
         rows = conn.execute(
             """
@@ -423,6 +422,11 @@ def create_app():
 
         conn.execute(
             "UPDATE books SET status = 'sold' WHERE id = ?",
+            (book_id,),
+        )
+        conn.execute(
+            "UPDATE reservations SET status = 'completed' "
+            "WHERE book_id = ? AND status = 'active'",
             (book_id,),
         )
         conn.commit()

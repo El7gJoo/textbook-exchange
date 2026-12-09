@@ -13,6 +13,7 @@ def step_given_books_exist(context, course_code):
     db_path = Path(tmp_dir.name) / "behave_search.db"
     context._prev_db = None
     import os
+
     context._prev_db = os.environ.get("DATABASE_PATH")
     os.environ["DATABASE_PATH"] = str(db_path)
 
@@ -57,6 +58,7 @@ def step_then_results_contain(context, title):
     titles = [b["title"] for b in data["books"]]
     assert title in titles
     import os
+
     if context._prev_db is None:
         os.environ.pop("DATABASE_PATH", None)
     else:

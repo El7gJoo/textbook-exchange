@@ -14,18 +14,15 @@ def client(tmp_path, monkeypatch):
 
     conn = sqlite3.connect(db_path)
     conn.row_factory = sqlite3.Row
-    conn.execute(
-        """
+    conn.execute("""
         CREATE TABLE IF NOT EXISTS users (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             name TEXT NOT NULL,
             email TEXT UNIQUE NOT NULL,
             password_hash TEXT NOT NULL
         )
-        """
-    )
-    conn.execute(
-        """
+        """)
+    conn.execute("""
         CREATE TABLE IF NOT EXISTS books (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             title TEXT NOT NULL,
@@ -36,15 +33,16 @@ def client(tmp_path, monkeypatch):
             seller_id INTEGER,
             status TEXT DEFAULT 'available'
         )
-        """
-    )
+        """)
     conn.execute(
         "INSERT INTO users (id, name, email, password_hash) VALUES (?, ?, ?, ?)",
         (1, "Ahmed Ali", "ahmed@example.com", "hashed_pw"),
     )
     conn.execute(
         """
-        INSERT INTO books (id, title, course_code, condition, price, image_url, seller_id, status)
+        INSERT INTO books (
+            id, title, course_code, condition, price, image_url, seller_id, status
+        )
         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
         """,
         (
@@ -60,7 +58,9 @@ def client(tmp_path, monkeypatch):
     )
     conn.execute(
         """
-        INSERT INTO books (id, title, course_code, condition, price, image_url, seller_id, status)
+        INSERT INTO books (
+            id, title, course_code, condition, price, image_url, seller_id, status
+        )
         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
         """,
         (

@@ -1,5 +1,10 @@
 from src.app import create_app
-from src.db import get_campus_meeting_points, get_connection, init_db, set_book_meeting_point
+from src.db import (
+    get_campus_meeting_points,
+    get_connection,
+    init_db,
+    set_book_meeting_point,
+)
 
 
 def _create_sample_book(tmp_path, monkeypatch):

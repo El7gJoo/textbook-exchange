@@ -744,7 +744,6 @@ def create_app():
             return jsonify({"cancelled": True, "reservation": updated}), 200
         return redirect(url_for("book_details", book_id=updated["book_id"]))
 
-
     @app.route("/books/<int:book_id>/admin-status", methods=["POST"])
     def admin_change_book_status(book_id):
         user_id = session.get("user_id")
@@ -764,18 +763,19 @@ def create_app():
         conn.execute("UPDATE books SET status = ? WHERE id = ?", (new_status, book_id))
         if new_status == "available":
             conn.execute(
-                "UPDATE reservations SET status = 'cancelled' WHERE book_id = ? AND status = 'active'",
+                "UPDATE reservations SET status = 'cancelled' "
+                "WHERE book_id = ? AND status = 'active'",
                 (book_id,),
             )
         elif new_status == "sold":
             conn.execute(
-                "UPDATE reservations SET status = 'completed' WHERE book_id = ? AND status = 'active'",
+                "UPDATE reservations SET status = 'completed' "
+                "WHERE book_id = ? AND status = 'active'",
                 (book_id,),
             )
         conn.commit()
         conn.close()
         return redirect(url_for("book_details", book_id=book_id))
-
 
     return app
 

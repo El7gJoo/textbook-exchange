@@ -80,6 +80,16 @@ def init_db():
             FOREIGN KEY (buyer_id) REFERENCES users(id)
         )
         """)
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS wishlists (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL,
+            course_code TEXT NOT NULL,
+            book_title TEXT,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY (user_id) REFERENCES users(id)
+        )
+        """)
     conn.commit()
     conn.close()
 
@@ -472,3 +482,87 @@ def cancel_reservation(reservation_id, buyer_id):
     ).fetchone()
     conn.close()
     return dict(updated)
+
+
+def add_wishlist_item(user_id, course_code, book_title=""):
+    if not user_id:
+        raise PermissionError("Login required.")
+    cleaned_code = (course_code or "").strip().upper()
+    if not cleaned_code:
+        raise ValueError("Course code is required.")
+    cleaned_title = (book_title or "").strip()
+
+    conn = get_connection()
+    existing = conn.execute(
+        """
+        SELECT id FROM wishlists
+        WHERE user_id = ? AND UPPER(TRIM(course_code)) = ?
+          AND LOWER(TRIM(COALESCE(book_title, ''))) = ?
+        """,
+        (user_id, cleaned_code, cleaned_title.lower()),
+    ).fetchone()
+    if existing is not None:
+        conn.close()
+        raise ValueError("This item is already in your wish list.")
+
+    cursor = conn.execute(
+        """
+        INSERT INTO wishlists (user_id, course_code, book_title)
+        VALUES (?, ?, ?)
+        """,
+        (user_id, cleaned_code, cleaned_title),
+    )
+    item_id = cursor.lastrowid
+    conn.commit()
+    created = conn.execute(
+        """
+        SELECT id, user_id, course_code, book_title, created_at
+        FROM wishlists WHERE id = ?
+        """,
+        (item_id,),
+    ).fetchone()
+    conn.close()
+    return dict(created)
+
+
+def get_user_wishlist(user_id):
+    if not user_id:
+        return []
+    conn = get_connection()
+    rows = conn.execute(
+        """
+        SELECT w.id, w.user_id, w.course_code, w.book_title, w.created_at,
+               (
+                   SELECT COUNT(*) FROM books b
+                   WHERE UPPER(TRIM(b.course_code)) = UPPER(TRIM(w.course_code))
+                     AND (b.status = 'available' OR b.status IS NULL)
+               ) AS available_matches
+        FROM wishlists w
+        WHERE w.user_id = ?
+        ORDER BY w.id DESC
+        """,
+        (user_id,),
+    ).fetchall()
+    conn.close()
+    return [dict(row) for row in rows]
+
+
+def remove_wishlist_item(item_id, user_id):
+    if not user_id:
+        raise PermissionError("Login required.")
+    conn = get_connection()
+    item = conn.execute(
+        "SELECT id, user_id FROM wishlists WHERE id = ?",
+        (item_id,),
+    ).fetchone()
+    if item is None:
+        conn.close()
+        raise LookupError("Wish list item not found.")
+    if item["user_id"] != user_id:
+        conn.close()
+        raise PermissionError("You can only remove your own wish list items.")
+
+    conn.execute("DELETE FROM wishlists WHERE id = ?", (item_id,))
+    conn.commit()
+    conn.close()
+    return True

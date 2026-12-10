@@ -1,4 +1,4 @@
-﻿import os
+import os
 import sqlite3
 from datetime import datetime, timedelta, timezone
 
@@ -88,6 +88,20 @@ def init_db():
             book_title TEXT,
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             FOREIGN KEY (user_id) REFERENCES users(id)
+        )
+        """)
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS seller_ratings (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            book_id INTEGER NOT NULL,
+            seller_id INTEGER NOT NULL,
+            buyer_id INTEGER NOT NULL,
+            rating INTEGER NOT NULL,
+            comment TEXT,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY (book_id) REFERENCES books(id),
+            FOREIGN KEY (seller_id) REFERENCES users(id),
+            FOREIGN KEY (buyer_id) REFERENCES users(id)
         )
         """)
     conn.commit()
@@ -566,3 +580,90 @@ def remove_wishlist_item(item_id, user_id):
     conn.commit()
     conn.close()
     return True
+
+
+def rate_seller(book_id, buyer_id, rating, comment=""):
+    if not buyer_id:
+        raise PermissionError("Login required.")
+    try:
+        score = int(rating)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("Rating must be an integer between 1 and 5.") from exc
+    if score < 1 or score > 5:
+        raise ValueError("Rating must be between 1 and 5.")
+
+    conn = get_connection()
+    book = conn.execute(
+        "SELECT id, seller_id, status FROM books WHERE id = ?",
+        (book_id,),
+    ).fetchone()
+    if book is None:
+        conn.close()
+        raise LookupError("Book not found.")
+    if book["seller_id"] == buyer_id:
+        conn.close()
+        raise PermissionError("You cannot rate yourself.")
+    if book["status"] != "sold":
+        conn.close()
+        raise ValueError("You can only rate a seller after the book is sold.")
+
+    existing = conn.execute(
+        "SELECT id FROM seller_ratings WHERE book_id = ? AND buyer_id = ?",
+        (book_id, buyer_id),
+    ).fetchone()
+    if existing is not None:
+        conn.close()
+        raise ValueError("You have already rated this transaction.")
+
+    cleaned_comment = (comment or "").strip()
+    cursor = conn.execute(
+        """
+        INSERT INTO seller_ratings (book_id, seller_id, buyer_id, rating, comment)
+        VALUES (?, ?, ?, ?, ?)
+        """,
+        (book_id, book["seller_id"], buyer_id, score, cleaned_comment),
+    )
+    rating_id = cursor.lastrowid
+    conn.commit()
+    created = conn.execute(
+        """
+        SELECT id, book_id, seller_id, buyer_id, rating, comment, created_at
+        FROM seller_ratings WHERE id = ?
+        """,
+        (rating_id,),
+    ).fetchone()
+    conn.close()
+    return dict(created)
+
+
+def get_seller_rating_summary(seller_id):
+    if not seller_id:
+        return {"average": None, "count": 0, "reviews": []}
+    conn = get_connection()
+    stats = conn.execute(
+        """
+        SELECT AVG(rating) AS avg_rating, COUNT(*) AS total
+        FROM seller_ratings
+        WHERE seller_id = ?
+        """,
+        (seller_id,),
+    ).fetchone()
+    rows = conn.execute(
+        """
+        SELECT sr.id, sr.book_id, sr.rating, sr.comment, sr.created_at,
+               u.name AS buyer_name
+        FROM seller_ratings sr
+        JOIN users u ON sr.buyer_id = u.id
+        WHERE sr.seller_id = ?
+        ORDER BY sr.id DESC
+        """,
+        (seller_id,),
+    ).fetchall()
+    conn.close()
+    total = stats["total"] or 0
+    avg = round(float(stats["avg_rating"]), 1) if total > 0 else None
+    return {
+        "average": avg,
+        "count": total,
+        "reviews": [dict(row) for row in rows],
+    }

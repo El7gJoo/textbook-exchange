@@ -85,7 +85,17 @@
           <div class="info-list">
             <div class="info-chip"><span>Course Code</span><strong>{{ book.course_code }}</strong></div>
             <div class="info-chip"><span>Condition</span><strong>{{ book.condition }}</strong></div>
-            <div class="info-chip"><span>Seller</span><strong>{{ book.seller_name or "Unknown Seller" }}</strong></div>
+            <div class="info-chip">
+              <span>Seller</span>
+              <strong>
+                {{ book.seller_name or "Unknown Seller" }}
+                {% if seller_rating and seller_rating.count > 0 %}
+                  &bull; &#9733; {{ seller_rating.average }}/5 ({{ seller_rating.count }})
+                {% else %}
+                  &bull; No ratings yet
+                {% endif %}
+              </strong>
+            </div>
             <div class="info-chip">
               <span>Availability</span>
               <strong>
@@ -185,6 +195,53 @@
           <button type="submit" class="btn btn-primary">Save Meeting Point</button>
         </form>
       </section>
+      {% if book.status == "sold" %}
+        <section class="meeting-box reveal" aria-label="Seller Rating" style="margin-top:1.5rem;">
+          <h2 style="font-size:1.25rem; margin-bottom:0.4rem;">Seller Rating &amp; Handover Feedback</h2>
+          <p style="color:var(--muted); font-size:0.92rem; margin-bottom:1rem;">
+            {% if seller_rating and seller_rating.count > 0 %}
+              Current seller rating: <strong style="color:#38bdf8;">{{ seller_rating.average }} / 5</strong> ({{ seller_rating.count }} review{{ 's' if seller_rating.count != 1 else '' }})
+            {% else %}
+              No ratings yet for this seller.
+            {% endif %}
+          </p>
+
+          {% if session.get("user_id") and session.get("user_id") != book.seller_id %}
+            <form method="POST" action="{{ url_for('rate_book_seller', book_id=book.id) }}" style="display:flex; flex-wrap:wrap; gap:0.85rem; align-items:flex-end; margin-bottom:1.25rem;">
+              <div style="min-width:160px;">
+                <label for="rating" style="display:block; font-size:0.82rem; color:var(--text-soft); margin-bottom:0.35rem;">Rating (1 to 5)</label>
+                <select id="rating" name="rating" required>
+                  <option value="5">5 - Excellent</option>
+                  <option value="4">4 - Good</option>
+                  <option value="3">3 - Okay</option>
+                  <option value="2">2 - Poor</option>
+                  <option value="1">1 - Bad</option>
+                </select>
+              </div>
+              <div style="flex:1; min-width:220px;">
+                <label for="comment" style="display:block; font-size:0.82rem; color:var(--text-soft); margin-bottom:0.35rem;">Comment (Optional)</label>
+                <input type="text" id="comment" name="comment" placeholder="Smooth handover at campus gate" class="form-control">
+              </div>
+              <button type="submit" class="btn btn-primary">Submit Rating</button>
+            </form>
+          {% endif %}
+
+          {% if seller_rating and seller_rating.reviews %}
+            <ul class="res-list" style="list-style:none;">
+              {% for rev in seller_rating.reviews %}
+                <li class="res-item" style="padding:0.85rem 1rem;">
+                  <div>
+                    <strong>{{ rev.buyer_name }}</strong> &bull; <span style="color:#38bdf8;">{{ rev.rating }}/5</span>
+                    {% if rev.comment %}
+                      <p style="color:var(--text-soft); font-size:0.9rem; margin-top:0.25rem;">{{ rev.comment }}</p>
+                    {% endif %}
+                  </div>
+                </li>
+              {% endfor %}
+            </ul>
+          {% endif %}
+        </section>
+      {% endif %}
     {% endif %}
   </main>
 </body>

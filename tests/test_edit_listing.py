@@ -34,7 +34,9 @@ def _register_and_login(client, name, email, password="password123"):
     )
 
 
-def _create_book(client, title="Algorithms", course_code="CS201", condition="Good", price="150"):
+def _create_book(
+    client, title="Algorithms", course_code="CS201", condition="Good", price="150"
+):
     return client.post(
         "/books/new",
         data={
@@ -65,7 +67,8 @@ def test_edit_listing_owner_success_json(client):
 
     assert response.status_code in (200, 302)
     conn = get_connection()
-    row = conn.execute("SELECT title, course_code, condition, price FROM books WHERE id = ?",
+    row = conn.execute(
+        "SELECT title, course_code, condition, price FROM books WHERE id = ?",
                        (book_id,)).fetchone()
     conn.close()
     assert row is not None

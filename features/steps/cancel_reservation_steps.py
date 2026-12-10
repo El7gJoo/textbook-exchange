@@ -56,7 +56,8 @@ def step_when_buyer_cancels(context):
 
 
 @then(
-    'the reservation status becomes "{res_status}" and the book status becomes "{book_status}"'
+    'the reservation status becomes "{res_status}" '
+    'and the book status becomes "{book_status}"'
 )
 def step_then_statuses_updated(context, res_status, book_status):
     assert context.response.status_code == 200

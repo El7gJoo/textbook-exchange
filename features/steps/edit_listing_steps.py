@@ -71,7 +71,9 @@ def step_submit_updated_details(context):
 def step_verify_updated_listing(context):
     assert context.response.status_code in (200, 302)
     conn = get_connection()
-    row = conn.execute("SELECT title, price FROM books WHERE id = ?", (context.book_id,)).fetchone()
+    row = conn.execute(
+        "SELECT title, price FROM books WHERE id = ?", (context.book_id,)
+    ).fetchone()
     conn.close()
     assert row is not None
     assert row["title"] == "Data Structures Updated"

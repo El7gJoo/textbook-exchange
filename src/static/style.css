@@ -518,33 +518,49 @@ select option { background: #0f172a; color: #fff; }
 }
 
 .status-badge {
-  position: absolute;
-  top: 12px;
-  right: 12px;
-  z-index: 3;
-  padding: 0.3rem 0.78rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.28rem 0.72rem;
   border-radius: 999px;
-  font-size: 0.72rem;
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  backdrop-filter: blur(10px);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: 1.2;
+  border: 1px solid transparent;
+  transition: transform 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
 }
+
+.status-badge::before {
+  content: "";
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  background: currentColor;
+  flex-shrink: 0;
+}
+
+.status-badge:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
+}
+
 .status-available {
-  background: rgba(6, 78, 59, 0.82);
+  background: rgba(16, 185, 129, 0.16);
   color: #6ee7b7;
-  border: 1px solid rgba(16, 185, 129, 0.45);
-  box-shadow: 0 0 16px rgba(16, 185, 129, 0.35);
+  border-color: rgba(16, 185, 129, 0.42);
 }
+
 .status-reserved {
-  background: rgba(120, 53, 15, 0.85);
+  background: rgba(245, 158, 11, 0.16);
   color: #fcd34d;
-  border: 1px solid rgba(245, 158, 11, 0.45);
+  border-color: rgba(245, 158, 11, 0.42);
 }
+
 .status-sold {
-  background: rgba(127, 29, 29, 0.85);
+  background: rgba(239, 68, 68, 0.16);
   color: #fca5a5;
-  border: 1px solid rgba(239, 68, 68, 0.45);
+  border-color: rgba(239, 68, 68, 0.42);
 }
 
 .book-body {
@@ -765,14 +781,18 @@ select option { background: #0f172a; color: #fff; }
   to { opacity: 1; transform: translateY(0); }
 }
 .alert-error {
-  background: var(--danger-bg);
-  color: #fca5a5;
-  border: 1px solid rgba(239, 68, 68, 0.4);
+  background: linear-gradient(135deg, rgba(239, 68, 68, 0.18), rgba(239, 68, 68, 0.09));
+  color: #fecaca;
+  border: 1px solid rgba(239, 68, 68, 0.48);
+  border-left: 4px solid #ef4444;
+  box-shadow: 0 6px 18px rgba(239, 68, 68, 0.12);
 }
 .alert-success {
-  background: var(--success-bg);
-  color: #6ee7b7;
-  border: 1px solid rgba(16, 185, 129, 0.4);
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.18), rgba(16, 185, 129, 0.09));
+  color: #a7f3d0;
+  border: 1px solid rgba(16, 185, 129, 0.48);
+  border-left: 4px solid #10b981;
+  box-shadow: 0 6px 18px rgba(16, 185, 129, 0.12);
 }
 
 /* Reservations List */

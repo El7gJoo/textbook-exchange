@@ -1,4 +1,4 @@
-﻿import os
+import os
 import sqlite3
 from flask import (
     Flask,
@@ -20,10 +20,12 @@ from src.db import (
     filter_books_by_condition,
     filter_books_by_price,
     get_campus_meeting_points,
+    get_seller_rating_summary,
     get_connection,
     get_user_wishlist,
     init_db,
     is_user_moderator,
+    rate_seller,
     remove_wishlist_item,
     search_books_by_course_code,
     search_books_by_title,
@@ -270,6 +272,7 @@ def create_app():
             active_reservation=active_reservation,
             meeting_points=get_campus_meeting_points(),
             is_moderator=is_user_moderator(session.get("user_id")),
+            seller_rating=get_seller_rating_summary(book["seller_id"]),
         )
 
     @app.route("/books/<int:book_id>/meeting-point", methods=["POST"])
@@ -852,6 +855,85 @@ def create_app():
         if wants_json:
             return jsonify({"deleted": True, "item_id": item_id}), 200
         return redirect(url_for("wishlist"))
+
+    @app.route("/books/<int:book_id>/rate", methods=["POST"])
+    def rate_book_seller(book_id):
+        payload = request.get_json(silent=True)
+        is_json_body = isinstance(payload, dict)
+        wants_json = (
+            is_json_body
+            or request.args.get("format") == "json"
+            or request.accept_mimetypes.best == "application/json"
+        )
+        buyer_id = session.get("user_id")
+        if not buyer_id:
+            err = "Please log in to rate a seller."
+            if wants_json:
+                return jsonify({"error": err}), 401
+            return render_template("login.html", error=err), 401
+
+        conn = get_connection()
+        book = _fetch_book_with_seller(conn, book_id)
+        conn.close()
+        if book is None:
+            if wants_json:
+                return jsonify({"error": "Book not found."}), 404
+            return render_template("book_detail.html", book=None), 404
+
+        source = payload if is_json_body else request.form
+        rating = source.get("rating")
+        comment = source.get("comment", "")
+
+        try:
+            created = rate_seller(
+                book_id=book_id,
+                buyer_id=buyer_id,
+                rating=rating,
+                comment=comment,
+            )
+        except LookupError as exc:
+            if wants_json:
+                return jsonify({"error": str(exc)}), 404
+            return render_template("book_detail.html", book=None), 404
+        except PermissionError as exc:
+            if wants_json:
+                return jsonify({"error": str(exc)}), 403
+            return (
+                render_template(
+                    "book_detail.html",
+                    book=book,
+                    meeting_points=get_campus_meeting_points(),
+                    is_moderator=is_user_moderator(buyer_id),
+                    seller_rating=get_seller_rating_summary(book["seller_id"]),
+                    error=str(exc),
+                ),
+                403,
+            )
+        except ValueError as exc:
+            if wants_json:
+                return jsonify({"error": str(exc)}), 400
+            return (
+                render_template(
+                    "book_detail.html",
+                    book=book,
+                    meeting_points=get_campus_meeting_points(),
+                    is_moderator=is_user_moderator(buyer_id),
+                    seller_rating=get_seller_rating_summary(book["seller_id"]),
+                    error=str(exc),
+                ),
+                400,
+            )
+
+        if wants_json:
+            return jsonify({"rating": created}), 201
+        return render_template(
+            "book_detail.html",
+            book=book,
+            meeting_points=get_campus_meeting_points(),
+            is_moderator=is_user_moderator(buyer_id),
+            seller_rating=get_seller_rating_summary(book["seller_id"]),
+            message="Thank you! Your seller rating has been submitted.",
+        )
 
     return app
 

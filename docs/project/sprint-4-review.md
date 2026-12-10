@@ -10,6 +10,6 @@ Implement high-priority user feedback from Sprint 3 MVP testing, deliver the Cou
 - **Seller Ratings (TEAM-21 — Stretch Story):** Added post-handover seller ratings (1–5 stars and optional comments) on sold listings with average rating calculation and duplicate/self-rating guards.
 
 ## Verification & Quality Metrics
-- **Unit & Integration Tests (pytest):** 62 passing tests covering all MVP and Sprint 4 user stories.
+- **Unit & Integration Tests (pytest):** 64 passing tests covering all MVP and Sprint 4 user stories.
 - **BDD Acceptance Tests (ehave):** 16 passing feature files (26 scenarios, 102 steps).
 - **Static Analysis & CI:** Clean lake8 checks and passing GitHub Actions pipeline on every Pull Request.

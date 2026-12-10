@@ -2,7 +2,7 @@
 
 ## What Went Well
 - **User-Driven Prioritization:** Directly translating Sprint 3 student feedback (eedback.md) into TEAM-16, TEAM-20, and TEAM-21 produced immediate, measurable value in the final product.
-- **Consistent Engineering Discipline:** Every story followed the feature-branch + Pull Request + CI (pytest, ehave, lake8) workflow with zero regressions across 62 unit tests and 26 BDD scenarios.
+- **Consistent Engineering Discipline:** Every story followed the feature-branch + Pull Request + CI (pytest, ehave, lake8) workflow with zero regressions across 64 unit tests and 26 BDD scenarios.
 - **Full-Stack Delivery:** Successfully delivered both core backlog items and the TEAM-21 Seller Ratings stretch goal on schedule.
 
 ## What Could Be Improved

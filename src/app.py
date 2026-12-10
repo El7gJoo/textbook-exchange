@@ -1,4 +1,4 @@
-import os
+﻿import os
 import sqlite3
 from flask import (
     Flask,
@@ -12,17 +12,20 @@ from flask import (
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from src.db import (
+    add_wishlist_item,
     cancel_reservation,
     delete_book_by_moderator,
     delete_book_by_seller,
     expire_stale_reservations,
-    get_campus_meeting_points,
-    get_connection,
-    init_db,
-    is_user_moderator,
-    search_books_by_course_code,
     filter_books_by_condition,
     filter_books_by_price,
+    get_campus_meeting_points,
+    get_connection,
+    get_user_wishlist,
+    init_db,
+    is_user_moderator,
+    remove_wishlist_item,
+    search_books_by_course_code,
     search_books_by_title,
     set_book_meeting_point,
     update_book_listing,
@@ -776,6 +779,79 @@ def create_app():
         conn.commit()
         conn.close()
         return redirect(url_for("book_details", book_id=book_id))
+
+    @app.route("/wishlist", methods=["GET", "POST"])
+    def wishlist():
+        wants_json = (
+            request.args.get("format") == "json"
+            or request.accept_mimetypes.best == "application/json"
+        )
+        user_id = session.get("user_id")
+        if not user_id:
+            err = "Please log in to manage your wish list."
+            if wants_json:
+                return jsonify({"error": err}), 401
+            return render_template("login.html", error=err), 401
+
+        error = None
+        message = None
+        if request.method == "POST":
+            payload = request.get_json(silent=True)
+            source = payload if isinstance(payload, dict) else request.form
+            course_code = source.get("course_code", "")
+            book_title = source.get("book_title", "")
+            try:
+                created = add_wishlist_item(
+                    user_id=user_id,
+                    course_code=course_code,
+                    book_title=book_title,
+                )
+                if wants_json or isinstance(payload, dict):
+                    return jsonify({"item": created}), 201
+                message = f"Added {created['course_code']} to your wish list."
+            except ValueError as exc:
+                if wants_json or isinstance(payload, dict):
+                    return jsonify({"error": str(exc)}), 400
+                error = str(exc)
+
+        items = get_user_wishlist(user_id)
+        if wants_json:
+            return jsonify({"items": items}), 200
+
+        return render_template(
+            "wishlist.html",
+            items=items,
+            error=error,
+            message=message,
+        )
+
+    @app.route("/wishlist/<int:item_id>/delete", methods=["POST"])
+    def delete_wishlist(item_id):
+        wants_json = (
+            request.args.get("format") == "json"
+            or request.accept_mimetypes.best == "application/json"
+        )
+        user_id = session.get("user_id")
+        if not user_id:
+            err = "Please log in first."
+            if wants_json:
+                return jsonify({"error": err}), 401
+            return render_template("login.html", error=err), 401
+
+        try:
+            remove_wishlist_item(item_id=item_id, user_id=user_id)
+        except LookupError as exc:
+            if wants_json:
+                return jsonify({"error": str(exc)}), 404
+            return redirect(url_for("wishlist"))
+        except PermissionError as exc:
+            if wants_json:
+                return jsonify({"error": str(exc)}), 403
+            return redirect(url_for("wishlist"))
+
+        if wants_json:
+            return jsonify({"deleted": True, "item_id": item_id}), 200
+        return redirect(url_for("wishlist"))
 
     return app
 

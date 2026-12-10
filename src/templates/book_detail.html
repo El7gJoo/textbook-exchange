@@ -112,7 +112,7 @@
                 <button type="submit" class="btn btn-primary">Reserve Book</button>
               </form>
             {% elif book.status == "reserved" %}
-              <span class="status-badge status-reserved" style="position:static; padding:0.55rem 1rem;">This book is currently reserved.</span>
+              <span class="status-badge status-reserved" style="padding:0.55rem 1rem;">This book is currently reserved.</span>
               {% if active_reservation and session.get("user_id") == active_reservation.buyer_id %}
                 <form method="POST" action="{{ url_for('cancel_book_reservation', reservation_id=active_reservation.id) }}">
                   <button type="submit" class="btn btn-warning">Cancel Reservation</button>

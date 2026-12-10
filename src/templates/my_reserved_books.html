@@ -74,7 +74,7 @@
               </p>
             </div>
             <div style="display:flex; align-items:center; gap:0.85rem;">
-              <span class="status-badge status-{{ 'available' if item.reservation_status == 'completed' else ('reserved' if item.reservation_status == 'active' else 'sold') }}" style="position:static;">
+              <span class="status-badge status-{{ 'available' if item.reservation_status == 'completed' else ('reserved' if item.reservation_status == 'active' else 'sold') }}">
                 Status: {{ item.reservation_status }}
               </span>
               <a href="{{ url_for('book_details', book_id=item.book_id) }}" class="btn btn-secondary">Open Book</a>

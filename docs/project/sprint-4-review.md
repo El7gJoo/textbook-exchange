@@ -1,10 +1,15 @@
-# Sprint 4 Review
+# Sprint 4 Review (Final Polish, User Feedback Adoption & Stretch Delivery)
+
+## Sprint Goal
+Implement high-priority user feedback from Sprint 3 MVP testing, deliver the Course Wish List and Seller Ratings stretch features, polish UI status badges across desktop and mobile, and verify full automated test and CI quality gates.
 
 ## Completed User Stories (Accepted by PO)
-- **UI Badges, Alerts & Encoding Fixes (`TEAM-19`):** Improved visual clarity and contrast for status badges and alerts in `src/static/style.css` and fixed broken character encoding in `src/templates/register.html`.
-- **Course Wish List (`TEAM-20`):** Added course wish list functionality (page, routes, database support, unit tests, and BDD scenarios) so students can track textbooks needed for upcoming courses.
-- **Quality & Lint Compliance:** Resolved `flake8` line-length (`E501`) warnings across test and step files so lint checks pass cleanly alongside `pytest` and `behave` suites.
+- **Buyer Reservation Cancellation (TEAM-16):** Allowed buyers to release active textbook holds immediately so books return to vailable status for other students.
+- **UI Status Badges & Validation Polish (TEAM-19):** Improved status badge clarity (Available / Reserved / Sold) and responsive form feedback across views.
+- **Course Wish List (TEAM-20):** Enabled logged-in students to save upcoming course codes and preferred book titles, view matching available listings, and remove fulfilled entries.
+- **Seller Ratings (TEAM-21 — Stretch Story):** Added post-handover seller ratings (1–5 stars and optional comments) on sold listings with average rating calculation and duplicate/self-rating guards.
 
-## Verification & Release Readiness
-- Automated unit (`pytest`) and acceptance (`behave`) test suites pass on `main` with zero `flake8` errors.
-- Repository state on `main` is clean and ready for final release tagging (`v1.0`) and capstone demo.
+## Verification & Quality Metrics
+- **Unit & Integration Tests (pytest):** 62 passing tests covering all MVP and Sprint 4 user stories.
+- **BDD Acceptance Tests (ehave):** 16 passing feature files (26 scenarios, 102 steps).
+- **Static Analysis & CI:** Clean lake8 checks and passing GitHub Actions pipeline on every Pull Request.
